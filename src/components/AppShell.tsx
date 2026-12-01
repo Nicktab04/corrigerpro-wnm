@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, GraduationCap, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { BookOpen, GraduationCap, ShoppingBag, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,11 @@ export function AppShell({
                 <span className="sr-only">Annales</span>
               </Link>
             </Button>
+            {!isAdmin ? (
+              <Button asChild variant="ghost" size="icon">
+                <Link to="/purchases" aria-label="Mes achats" title="Mes achats"><ShoppingBag /><span className="sr-only">Mes achats</span></Link>
+              </Button>
+            ) : null}
             {isAdmin ? (
               <Button asChild variant="ghost" size="icon">
                 <Link to="/admin" aria-label="Administration" title="Administration">

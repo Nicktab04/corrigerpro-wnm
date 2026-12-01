@@ -85,12 +85,15 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): { doc?: string } =>
+    typeof search["doc"] === "string" ? { doc: search["doc"] } : {},
   component: Dashboard,
 });
 
 function Dashboard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { doc: requestedDocId } = Route.useSearch();
   const { user } = useSessionUser();
   const { data: profile, isLoading: profileLoading } = useProfile(user?.id);
   const subscriptionNow = useSubscriptionClock(profile?.subscription_expires_at);
@@ -236,6 +239,19 @@ function Dashboard() {
     }
   }
 
+  // Ouverture directe depuis « Mes achats » (?doc=id).
+  useEffect(() => {
+    if (!requestedDocId || !user || profileLoading || !rolesResolved || unlocked === undefined) return;
+    let cancelled = false;
+    void supabase.from("documents").select("*").eq("id", requestedDocId).maybeSingle().then(({ data }) => {
+      if (cancelled) return;
+      navigate({ to: "/dashboard", search: {}, replace: true });
+      if (data) void view(data as DocumentRow);
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedDocId, user, profileLoading, rolesResolved, unlocked]);
+
   async function download(doc: DocumentRow) {
     if (locked(doc)) {
       setUnlockDocument(doc);
@@ -341,10 +357,21 @@ function Dashboard() {
       ) : !documents || documents.length === 0 ? (
         <div className="mt-10 rounded-3xl border border-dashed border-border p-12 text-center">
           <FileText className="mx-auto size-8 text-muted-foreground" />
-          <p className="mt-3 font-semibold">Aucun document pour ces filtres</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Élargissez la recherche ou revenez après le prochain dépôt.
-          </p>
+          {level === "3" ? (
+            <>
+              <p className="mt-3 font-semibold">Document non disponible pour le moment</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Les documents de Licence 3 arrivent bientôt. Consultez ultérieurement.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-3 font-semibold">Aucun document pour ces filtres</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Élargissez la recherche ou revenez après le prochain dépôt.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -436,7 +463,7 @@ function Dashboard() {
       <DocumentViewerDialog
         document={viewerDocument}
         url={viewerUrl}
-        {...(profile ? { watermark: `${profile.nom} ${profile.prenom} • ${profile.gmail}` } : {})}
+        watermark="CorrigéPro"
         open={Boolean(viewerDocument)}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {

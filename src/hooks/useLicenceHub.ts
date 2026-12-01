@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Profile } from "@/lib/licencehub";
 import { signedLinkLifetime } from "@/lib/subscriptions";
 import { documentFilename } from "@/lib/document-download";
+import { watermarkFile } from "@/lib/watermark";
 
 export function useSessionUser() {
   const [user, setUser] = useState<User | null>(null);
@@ -104,7 +105,8 @@ export async function prepareDocumentDownload(storagePath: string, title: string
   const { data, error } = await supabase.storage.from("documents").download(storagePath);
   if (error || !data) throw error ?? new Error("Téléchargement indisponible");
   if (!data.size) throw new Error("Le fichier est vide");
-  return new File([data], documentFilename(storagePath, title), { type: data.type || "application/octet-stream" });
+  const marked = await watermarkFile(data);
+  return new File([marked], documentFilename(storagePath, title), { type: marked.type || data.type || "application/octet-stream" });
 }
 
 

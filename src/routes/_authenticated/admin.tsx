@@ -108,6 +108,14 @@ function AdminPage() {
   const approved = (profiles ?? []).filter((p) => p.status !== "rejected");
   const rejected = (profiles ?? []).filter((p) => p.status === "rejected");
 
+  if (rolesLoading || !isAdmin) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
   return (
     <AppShell isAdmin subtitle="Administration">
       <div className="flex flex-wrap items-end justify-between gap-4">

@@ -22,6 +22,7 @@ export type Database = {
           unit_price: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           subscription_duration_months?: number
@@ -44,6 +45,7 @@ export type Database = {
           document_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           document_id: string
@@ -88,6 +90,7 @@ export type Database = {
           uploaded_by: string | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -151,6 +154,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -210,6 +214,7 @@ export type Database = {
           updated_at: string
           whatsapp: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           gmail: string
@@ -248,6 +253,7 @@ export type Database = {
           token: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           token: string
@@ -267,6 +273,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -299,7 +306,10 @@ export type Database = {
       }
       is_approved: { Args: { _user_id: string }; Returns: boolean }
       mark_payment_seen: { Args: { _id: string }; Returns: undefined }
-      mark_subscription_expiration_seen: { Args: never; Returns: undefined }
+      mark_subscription_expiration_seen: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       review_payment: {
         Args: { _approve: boolean; _id: string }
         Returns: undefined

@@ -1,43 +1,30 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { GraduationCap, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { useEffect, useState, type FormEvent } from "react";
+import { GraduationCap, Loader2, Mail, ArrowLeft } from "lucide-react";
 import { z } from "zod";
-
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PasswordFields } from "@/components/PasswordFields";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useIsAdmin, useProfile, useSessionUser } from "@/hooks/useLicenceHub";
 import { studentDestination } from "@/lib/student-access";
+import { authErrorMessage, emailSchema, signupSchema } from "@/lib/password-validation";
 
-const searchSchema = z.object({
-  mode: z.enum(["signin", "signup"]).optional(),
-});
-
+const searchSchema = z.object({ mode: z.enum(["signin", "signup"]).optional() });
 export const Route = createFileRoute("/auth")({
-  // Auth state lives in the browser only; SSR-ing this page produced a
-  // hydration mismatch that blanked the screen.
   ssr: false,
   validateSearch: searchSchema,
-  head: () => ({
-    meta: [
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { title: "Connexion — CorrigéPro" },
-      {
-        name: "description",
-        content: "Connectez-vous à CorrigéPro ou créez votre compte étudiant pour accéder aux annales.",
-      },
-      { property: "og:title", content: "Connexion — CorrigéPro" },
-      {
-        property: "og:description",
-        content: "Connectez-vous à CorrigéPro ou créez votre compte étudiant.",
-      },
-    ],
-  }),
+  head: () => ({ meta: [
+    { title: "Connexion et inscription — CorrigéPro" },
+    { name: "description", content: "Connectez-vous, créez votre compte étudiant ou récupérez votre mot de passe sur CorrigéPro." },
+    { property: "og:title", content: "Connexion et inscription — CorrigéPro" },
+    { property: "og:description", content: "Votre compte étudiant CorrigéPro : inscription simple et connexion sécurisée." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   component: AuthPage,
 });
 
@@ -47,139 +34,116 @@ function AuthPage() {
   const { user, loading } = useSessionUser();
   const rolesQuery = useIsAdmin(user?.id);
   const profileQuery = useProfile(user?.id);
+  const [tab, setTab] = useState(mode === "signup" ? "signup" : "signin");
+  const [recovery, setRecovery] = useState(false);
+  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [error, setError] = useState("");
+  const signup = tab === "signup" && !recovery;
+  const validEmail = emailSchema.safeParse(email).success;
+  const validSignup = signupSchema.safeParse({ email, password, confirmation }).success;
 
   useEffect(() => {
     if (loading || !user) return;
     if (!rolesQuery.isSuccess && !rolesQuery.isError) return;
     if (rolesQuery.data?.isAdmin) {
-      navigate({ to: "/admin", replace: true });
+      void navigate({ to: "/admin", replace: true });
       return;
     }
     if (!profileQuery.isSuccess) return;
-    navigate({ to: studentDestination(profileQuery.data?.status), replace: true });
+    void navigate({ to: studentDestination(profileQuery.data?.status), replace: true });
   }, [loading, user, rolesQuery.isSuccess, rolesQuery.isError, rolesQuery.data, profileQuery.isSuccess, profileQuery.data, navigate]);
 
-
-  async function signIn() {
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !validEmail || (signup ? !validSignup : !recovery && !password)) return;
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
-    if (error) toast.error(error.message);
-  }
-
-  async function signUp() {
-    setBusy(true);
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-    });
-    setBusy(false);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    if (!data.session) {
-      toast.error("La connexion automatique a échoué. Réessayez de vous connecter.");
+    setError("");
+    const action = recovery ? "recovery" : signup ? "signup" : "signin";
+    try {
+      if (recovery) {
+        const result = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (result.error) setError(authErrorMessage(result.error, action));
+        else setSent(true);
+      } else if (signup) {
+        const parsed = signupSchema.parse({ email, password, confirmation });
+        const result = await supabase.auth.signUp({ email: parsed.email, password: parsed.password });
+        if (result.error) setError(authErrorMessage(result.error, action));
+        else if (!result.data.session) setError("La connexion automatique a échoué. Réessayez de vous connecter.");
+      } else {
+        const result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (result.error) setError(authErrorMessage(result.error, action));
+      }
+    } catch {
+      setError("Connexion au service impossible. Vérifiez votre connexion internet et réessayez.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function google() {
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
-    if (result.error) {
-      toast.error("La connexion Google a échoué. Réessayez.");
-      return;
+    setError("");
+    setBusy(true);
+    try {
+      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
+      if (result.error) setError("La connexion Google a échoué. Réessayez.");
+    } catch {
+      setError("La connexion Google a échoué. Réessayez.");
+    } finally {
+      setBusy(false);
     }
-    if (result.redirected) return;
   }
 
-  return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex">
-        <Link to="/" className="flex items-center gap-2">
-          <GraduationCap className="size-6" />
-          <span className="font-display text-lg font-bold">CorrigéPro</span>
-        </Link>
-        <div>
-          <h2 className="font-display text-4xl font-extrabold">
-            Les annales de votre filière, prêtes à réviser.
-          </h2>
-          <p className="mt-4 max-w-md opacity-80">
-            SEG, PC, AGRO — Licence 1 à 3. Créez votre compte, complétez vos informations,
-            puis accédez à vos annales.
-          </p>
-        </div>
-        <p className="text-sm opacity-70">Accès immédiat après inscription</p>
-      </div>
+  function leaveRecovery() {
+    setRecovery(false);
+    setSent(false);
+    setError("");
+  }
 
-      <div className="flex items-center justify-center px-5 py-14">
-        <div className="w-full max-w-sm">
-          <Link to="/" className="mb-8 flex items-center gap-2 lg:hidden">
-            <GraduationCap className="size-5 text-primary" />
-            <span className="font-display font-bold">CorrigéPro</span>
-          </Link>
-
-            <Tabs defaultValue={mode === "signup" ? "signup" : "signin"}>
-              <TabsList className="w-full">
-                <TabsTrigger value="signin" className="flex-1">
-                  Connexion
-                </TabsTrigger>
-                <TabsTrigger value="signup" className="flex-1">
-                  Inscription
-                </TabsTrigger>
-              </TabsList>
-
-              <div className="mt-6 space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email">Adresse Gmail</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="prenom.nom@gmail.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password">Mot de passe</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                  />
-                </div>
-
-                <TabsContent value="signin" className="m-0">
-                  <Button className="w-full" disabled={busy} onClick={signIn}>
-                    {busy && <Loader2 className="mr-2 size-4 animate-spin" />} Se connecter
-                  </Button>
-                </TabsContent>
-                <TabsContent value="signup" className="m-0">
-                  <Button className="w-full" disabled={busy} onClick={signUp}>
-                    {busy && <Loader2 className="mr-2 size-4 animate-spin" />} Créer mon compte
-                  </Button>
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Vous compléterez ensuite vos informations (nom, prénom, WhatsApp, filière).
-                  </p>
-                </TabsContent>
-
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="h-px flex-1 bg-border" /> ou <span className="h-px flex-1 bg-border" />
-                </div>
-                <Button variant="outline" className="w-full" onClick={google}>
-                  Continuer avec Google
-                </Button>
-              </div>
-            </Tabs>
-        </div>
+  return <div className="grid min-h-screen lg:grid-cols-2">
+    <div className="hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex">
+      <Link to="/" className="flex items-center gap-2"><GraduationCap className="size-6" /><span className="font-display text-lg font-bold">CorrigéPro</span></Link>
+      <div><h2 className="font-display text-4xl font-extrabold">Les annales de votre filière, prêtes à réviser.</h2>
+        <p className="mt-4 max-w-md opacity-80">SEG, PC, AGRO — Licence 1 à 3. Créez votre compte, complétez vos informations, puis accédez à vos annales.</p></div>
+      <p className="text-sm opacity-70">Accès immédiat après inscription</p>
+    </div>
+    <div className="flex items-center justify-center px-5 py-8 sm:py-14">
+      <div className="w-full max-w-sm">
+        <Link to="/" className="mb-6 flex items-center gap-2 lg:hidden"><GraduationCap className="size-5 text-primary" /><span className="font-display font-bold">CorrigéPro</span></Link>
+        {recovery ? <>
+          <Button variant="ghost" className="mb-4 -ml-3" onClick={leaveRecovery} disabled={busy}><ArrowLeft className="mr-2 size-4" />Retour à la connexion</Button>
+          <h1 className="font-display text-2xl font-bold">Mot de passe oublié ?</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Recevez un lien par email pour choisir un nouveau mot de passe.</p>
+        </> : <Tabs value={tab} onValueChange={(value) => { setTab(value); setError(""); setPassword(""); setConfirmation(""); }}>
+          <TabsList className="h-12 w-full"><TabsTrigger value="signin" disabled={busy} className="h-10 flex-1">Connexion</TabsTrigger><TabsTrigger value="signup" disabled={busy} className="h-10 flex-1">Inscription</TabsTrigger></TabsList>
+        </Tabs>}
+        {sent ? <div className="mt-6 space-y-4" role="status">
+          <Mail className="size-8 text-primary" />
+          <h2 className="text-lg font-semibold">Consultez votre boîte mail</h2>
+          <p className="text-sm text-muted-foreground">Si un compte correspond à cette adresse, vous recevrez un lien pour réinitialiser votre mot de passe. Vérifiez aussi les courriers indésirables.</p>
+          <Button className="h-12 w-full" onClick={leaveRecovery}>Retour à la connexion</Button>
+        </div> : <form className="mt-6 space-y-4" onSubmit={submit}>
+          <div className="space-y-2"><Label htmlFor="email">Adresse Gmail</Label>
+            <Input id="email" type="email" autoComplete="email" className="h-12 text-base" maxLength={255} required disabled={busy} value={email}
+              onChange={(event) => { setEmail(event.target.value); setError(""); }} placeholder="prenom.nom@gmail.com" /></div>
+          {!recovery && <PasswordFields password={password} onPasswordChange={(value) => { setPassword(value); setError(""); }}
+            confirmation={confirmation} onConfirmationChange={signup ? setConfirmation : undefined} showRules={signup} disabled={busy} />}
+          {!signup && !recovery && <div className="flex justify-end"><Button type="button" variant="link" className="h-10 px-0" disabled={busy}
+            onClick={() => { setRecovery(true); setError(""); }}>Mot de passe oublié ?</Button></div>}
+          {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+          <Button type="submit" className="h-12 w-full" disabled={busy || !validEmail || (signup ? !validSignup : !recovery && !password)}>
+            {busy && <Loader2 className="mr-2 size-4 animate-spin" />}{recovery ? "Envoyer le lien de récupération" : signup ? "Créer mon compte" : "Se connecter"}
+          </Button>
+          {signup && <p className="text-xs text-muted-foreground">Vous compléterez ensuite vos informations (nom, prénom, WhatsApp, filière).</p>}
+          {!recovery && <><div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />ou<span className="h-px flex-1 bg-border" /></div>
+            <Button type="button" variant="outline" className="h-12 w-full" disabled={busy} onClick={google}>Continuer avec Google</Button></>}
+        </form>}
       </div>
     </div>
-  );
+  </div>;
 }

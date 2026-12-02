@@ -1,5 +1,9 @@
 # Roadmap
 
+- [ ] Renforcer le formulaire d’inscription : règles, confirmation, force et erreurs
+- [ ] Ajouter la récupération par email et la page de nouveau mot de passe
+- [ ] Vérifier les règles et les parcours sur mobile et ordinateur
+
 - [x] Afficher l’invitation aux notifications après création du compte ou prochaine connexion, sans exiger l’installation
 - [x] Garder le bouton manuel et vérifier inscription, reconnexion, actualisation et message iPhone sur écran mobile ; autorisation native et réception sur téléphone réel non vérifiées
 

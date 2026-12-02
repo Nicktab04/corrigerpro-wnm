@@ -7,6 +7,18 @@ import { Button } from "@/components/ui/button";
 import { NotificationInvitation } from "@/components/NotificationInvitation";
 import { supabase } from "@/integrations/supabase/client";
 
+/**
+ * Nav item that reads as a real button: visible fill + border, a 44px tap
+ * target on mobile, a text label from the small breakpoint up, and a clear
+ * hover / press / active-route state.
+ */
+const NAV_ITEM =
+  "h-11 w-11 shrink-0 rounded-xl border border-border bg-secondary text-secondary-foreground shadow-sm " +
+  "transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:text-primary " +
+  "active:translate-y-0 active:scale-95 " +
+  "data-[status=active]:border-primary data-[status=active]:bg-primary data-[status=active]:text-primary-foreground " +
+  "sm:h-10 sm:w-auto sm:gap-2 sm:px-3.5 [&_svg]:size-5";
+
 export function AppShell({
   children,
   isAdmin = false,
@@ -41,31 +53,48 @@ export function AppShell({
               ) : null}
             </span>
           </Link>
-          <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-            <Button asChild variant="ghost" size="icon">
+          <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Button asChild variant="ghost" size="icon" className={NAV_ITEM}>
               <Link to="/dashboard" aria-label="Annales" title="Annales">
                 <BookOpen />
-                <span className="sr-only">Annales</span>
+                <span className="hidden sm:inline">Annales</span>
               </Link>
             </Button>
             {!isAdmin ? (
-              <Button asChild variant="ghost" size="icon">
-                <Link to="/purchases" aria-label="Mes achats" title="Mes achats"><ShoppingBag /><span className="sr-only">Mes achats</span></Link>
-              </Button>
-            ) : null}
-            {isAdmin ? (
-              <Button asChild variant="ghost" size="icon">
-                <Link to="/admin" aria-label="Administration" title="Administration">
-                  <ShieldCheck />
-                  <span className="sr-only">Administration</span>
+              <Button asChild variant="ghost" size="icon" className={NAV_ITEM}>
+                <Link to="/purchases" aria-label="Mes achats" title="Mes achats">
+                  <ShoppingBag />
+                  <span className="hidden sm:inline">Mes achats</span>
                 </Link>
               </Button>
             ) : null}
-            <Button asChild variant="ghost" size="icon">
-              <Link to="/profile" aria-label="Mon profil" title="Mon profil"><UserRound /><span className="sr-only">Mon profil</span></Link>
+            {isAdmin ? (
+              <Button asChild variant="ghost" size="icon" className={NAV_ITEM}>
+                <Link to="/admin" aria-label="Administration" title="Administration">
+                  <ShieldCheck />
+                  <span className="hidden sm:inline">Administration</span>
+                </Link>
+              </Button>
+            ) : null}
+            <Button asChild variant="ghost" size="icon" className={NAV_ITEM}>
+              <Link to="/profile" aria-label="Mon profil" title="Mon profil">
+                <UserRound />
+                <span className="hidden sm:inline">Mon profil</span>
+              </Link>
             </Button>
-            <Button variant="outline" size="icon" onClick={signOut} aria-label="Quitter" title="Quitter">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={signOut}
+              aria-label="Quitter"
+              title="Quitter"
+              className={
+                NAV_ITEM +
+                " hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+              }
+            >
               <LogOut />
+              <span className="hidden sm:inline">Quitter</span>
             </Button>
           </nav>
         </div>

@@ -39,6 +39,34 @@ export type Database = {
         }
         Relationships: []
       }
+      audit_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          target_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          target_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          target_id?: string | null
+        }
+        Relationships: []
+      }
       document_unlocks: {
         Row: {
           created_at: string
@@ -305,6 +333,7 @@ export type Database = {
         Returns: boolean
       }
       is_approved: { Args: { _user_id: string }; Returns: boolean }
+      log_admin_login: { Args: Record<PropertyKey, never>; Returns: undefined }
       mark_payment_seen: { Args: { _id: string }; Returns: undefined }
       mark_subscription_expiration_seen: {
         Args: Record<PropertyKey, never>

@@ -43,6 +43,13 @@
       "when": 1796170128423,
       "tag": "0005_lock_admin_role",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796261637648,
+      "tag": "0006_security_hardening_audit_log",
+      "breakpoints": true
     }
   ]
 }

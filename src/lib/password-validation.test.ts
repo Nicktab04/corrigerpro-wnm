@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, it } from "node:test";
+import { strict as assert } from "node:assert";
 import { passwordRules, passwordStrength, signupSchema, strongPasswordSchema } from "./password-validation";
+
+const expect = (actual: unknown) => ({ toBe: (expected: unknown) => assert.equal(actual, expected) });
 
 describe("password requirements", () => {
   it("requires at least 8 characters", () => {

@@ -22,3 +22,4 @@
 - Push notifications use Firebase via the connector gateway from authenticated server functions; device tokens live in push_tokens so sends target only the student's devices.
 - Show the push invitation from the shared app shell for non-admin users, with account-scoped per-login session history; this covers registration and existing logins without repeating on navigation or token refresh. Native permission requests remain click-driven.
 - Downloads burn the CorrigéPro watermark into PDFs (pdf-lib) and images (canvas) client-side in prepareDocumentDownload; stored originals stay clean so the viewer overlay and re-marking stay consistent.
+- Signup and recovery share password-validation and PasswordFields; keep password policy feedback consistent, and handle PASSWORD_RECOVERY in the root before post-login navigation so reset links stay on the public reset page.

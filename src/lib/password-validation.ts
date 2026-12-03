@@ -28,7 +28,7 @@ export const signupSchema = z.object({
   path: ["confirmation"], message: "Les deux mots de passe ne correspondent pas.",
 });
 
-export function authErrorMessage(error: { code?: string; message: string }, action: "signin" | "signup" | "recovery" | "reset") {
+export function authErrorMessage(error: { code?: string | undefined; message: string }, action: "signin" | "signup" | "recovery" | "reset") {
   if (error.code === "invalid_credentials") return "Adresse email ou mot de passe incorrect. Vérifiez vos informations.";
   if (error.code === "user_already_exists") return "Un compte existe déjà avec cette adresse. Connectez-vous ou utilisez « Mot de passe oublié ? ».";
   if (error.code === "same_password") return "Choisissez un mot de passe différent de l’ancien.";

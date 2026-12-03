@@ -21,7 +21,7 @@ export function PasswordFields({ password, onPasswordChange, confirmation = "", 
   const tone = strength === "fort" ? "bg-success" : strength === "moyen" ? "bg-warning" : "bg-destructive";
   return <>
     <div className="space-y-2">
-      <Label htmlFor="password">{onConfirmationChange ? "Nouveau mot de passe" : "Mot de passe"}</Label>
+      <Label htmlFor="password">Mot de passe</Label>
       <div className="relative">
         <Input id="password" type={visible ? "text" : "password"} autoComplete={showRules ? "new-password" : "current-password"}
           className="h-12 pr-12 text-base" maxLength={128} required disabled={disabled} value={password}

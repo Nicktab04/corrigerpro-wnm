@@ -132,7 +132,7 @@ function AuthPage() {
             <Input id="email" type="email" autoComplete="email" className="h-12 text-base" maxLength={255} required disabled={busy} value={email}
               onChange={(event) => { setEmail(event.target.value); setError(""); }} placeholder="prenom.nom@gmail.com" /></div>
           {!recovery && <PasswordFields password={password} onPasswordChange={(value) => { setPassword(value); setError(""); }}
-            confirmation={confirmation} onConfirmationChange={signup ? setConfirmation : undefined} showRules={signup} disabled={busy} />}
+            confirmation={confirmation} {...(signup ? { onConfirmationChange: setConfirmation } : {})} showRules={signup} disabled={busy} />}
           {!signup && !recovery && <div className="flex justify-end"><Button type="button" variant="link" className="h-10 px-0" disabled={busy}
             onClick={() => { setRecovery(true); setError(""); }}>Mot de passe oublié ?</Button></div>}
           {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}

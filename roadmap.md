@@ -1,8 +1,10 @@
 # Roadmap
 
-- [ ] Renforcer le formulaire d’inscription : règles, confirmation, force et erreurs
-- [ ] Ajouter la récupération par email et la page de nouveau mot de passe
-- [ ] Vérifier les règles et les parcours sur mobile et ordinateur
+- [x] Renforcer le formulaire d’inscription : règles, confirmation, force et erreurs
+- [x] Ajouter la récupération par email et la page publique de nouveau mot de passe
+- [x] Vérifier 12 tests, inscription réelle jusqu’au catalogue, connexion acceptée/refusée, demande de récupération et lien absent ; affichage mobile/ordinateur vérifié
+- [ ] Vérifier une réinitialisation depuis l’email reçu : nécessite un lien reçu dans une boîte accessible
+- [ ] Aligner les exigences de mot de passe côté service d’authentification : réglage réservé au propriétaire dans More → Users → Auth settings → Email (8 caractères, majuscule, chiffre, spécial)
 
 - [x] Afficher l’invitation aux notifications après création du compte ou prochaine connexion, sans exiger l’installation
 - [x] Garder le bouton manuel et vérifier inscription, reconnexion, actualisation et message iPhone sur écran mobile ; autorisation native et réception sur téléphone réel non vérifiées

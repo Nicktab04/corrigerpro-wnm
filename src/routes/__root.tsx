@@ -137,7 +137,13 @@ function RootComponent() {
   useEffect(() => {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" && session?.user) {
+        sessionStorage.setItem("corrigepro:password-recovery", session.user.id);
+        void router.navigate({ to: "/reset-password", replace: true });
+        return;
+      }
+      if (event === "SIGNED_OUT") sessionStorage.removeItem("corrigepro:password-recovery");
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
       if (event !== "SIGNED_OUT") queryClient.invalidateQueries();

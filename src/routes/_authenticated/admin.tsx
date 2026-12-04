@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { DeleteAccountDialog } from "@/components/DeleteAccountDialog";
 import { UploadDocumentDialog } from "@/components/UploadDocumentDialog";
+import { AuditLog, useLogAdminAccess } from "@/components/AuditLog";
 import { PricingSettings } from "@/components/PricingSettings";
 import { PaymentRequestsAdmin, usePaymentRequestsAdmin } from "@/components/PaymentRequestsAdmin";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +45,7 @@ function AdminPage() {
   const { user } = useSessionUser();
   const { data: roles, isLoading: rolesLoading } = useIsAdmin(user?.id);
   const isAdmin = roles?.isAdmin ?? false;
+  useLogAdminAccess(rolesLoading ? undefined : user?.id);
 
   useEffect(() => {
     if (!rolesLoading && user && !isAdmin) navigate({ to: "/dashboard", replace: true });
@@ -142,6 +144,7 @@ function AdminPage() {
               Paiements à vérifier ({(payments ?? []).filter((p) => p.status === "pending").length})
             </TabsTrigger>
             <TabsTrigger value="payments-done">Paiements traités</TabsTrigger>
+            <TabsTrigger value="journal">Journal d'activité</TabsTrigger>
           </TabsList>
 
           <TabsContent value="payments" className="mt-6 space-y-3">
@@ -149,6 +152,10 @@ function AdminPage() {
           </TabsContent>
           <TabsContent value="payments-done" className="mt-6 space-y-3">
             <PaymentRequestsAdmin statusFilter="done" />
+          </TabsContent>
+
+          <TabsContent value="journal" className="mt-6">
+            <AuditLog />
           </TabsContent>
 
           <TabsContent value="approved" className="mt-6 space-y-3">

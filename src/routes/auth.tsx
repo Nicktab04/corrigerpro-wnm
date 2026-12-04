@@ -42,6 +42,8 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
+  const [website, setWebsite] = useState("");
+  const [openedAt] = useState(() => Date.now());
   const signup = tab === "signup" && !recovery;
   const validEmail = emailSchema.safeParse(email).success;
   const validSignup = signupSchema.safeParse({ email, password, confirmation }).success;
@@ -71,6 +73,10 @@ function AuthPage() {
         if (result.error) setError(authErrorMessage(result.error, action));
         else setSent(true);
       } else if (signup) {
+        if (website || Date.now() - openedAt < 3000) {
+          setError("Vérification anti-robot échouée. Patientez quelques secondes puis réessayez.");
+          return;
+        }
         const parsed = signupSchema.parse({ email, password, confirmation });
         const result = await supabase.auth.signUp({ email: parsed.email, password: parsed.password });
         if (result.error) setError(authErrorMessage(result.error, action));
@@ -131,6 +137,8 @@ function AuthPage() {
           <div className="space-y-2"><Label htmlFor="email">Adresse Gmail</Label>
             <Input id="email" type="email" autoComplete="email" className="h-12 text-base" maxLength={255} required disabled={busy} value={email}
               onChange={(event) => { setEmail(event.target.value); setError(""); }} placeholder="prenom.nom@gmail.com" /></div>
+          {signup && <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={website}
+            onChange={(event) => setWebsite(event.target.value)} className="absolute -left-[9999px] h-px w-px opacity-0" />}
           {!recovery && <PasswordFields password={password} onPasswordChange={(value) => { setPassword(value); setError(""); }}
             confirmation={confirmation} {...(signup ? { onConfirmationChange: setConfirmation } : {})} showRules={signup} disabled={busy} />}
           {!signup && !recovery && <div className="flex justify-end"><Button type="button" variant="link" className="h-10 px-0" disabled={busy}

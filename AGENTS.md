@@ -23,3 +23,5 @@
 - Show the push invitation from the shared app shell for non-admin users, with account-scoped per-login session history; this covers registration and existing logins without repeating on navigation or token refresh. Native permission requests remain click-driven.
 - Downloads burn the CorrigéPro watermark into PDFs (pdf-lib) and images (canvas) client-side in prepareDocumentDownload; stored originals stay clean so the viewer overlay and re-marking stay consistent.
 - Signup and recovery share password-validation and PasswordFields; keep password policy feedback consistent, and handle PASSWORD_RECOVERY in the root before post-login navigation so reset links stay on the public reset page.
+- Payment amounts and profile Gmail are set by database triggers, never trusted from the client; this blocks price and identity tampering.
+- Important actions are logged by database triggers into admin-only audit_logs (no client insert); admin visits log via log_admin_login, which flags non-admins as suspicious.

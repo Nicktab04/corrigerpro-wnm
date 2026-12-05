@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_devices: {
+        Row: {
+          device_id: string
+          first_seen: string
+          label: string
+          last_seen: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          device_id: string
+          first_seen?: string
+          label: string
+          last_seen?: string
+          user_id: string
+        }
+        Update: {
+          device_id?: string
+          first_seen?: string
+          label?: string
+          last_seen?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_devices_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_settings: {
         Row: {
           id: number
@@ -179,8 +212,11 @@ export type Database = {
           status: Database["public"]["Enums"]["payment_status"]
           student_seen: boolean
           subscription_duration_months: number | null
+          suspicious_reason: string | null
           updated_at: string
           user_id: string
+          verified_by: string | null
+          verified_reference: string | null
         }
         ComputedFields: never
         Insert: {
@@ -193,8 +229,11 @@ export type Database = {
           status?: Database["public"]["Enums"]["payment_status"]
           student_seen?: boolean
           subscription_duration_months?: number | null
+          suspicious_reason?: string | null
           updated_at?: string
           user_id: string
+          verified_by?: string | null
+          verified_reference?: string | null
         }
         Update: {
           amount?: number
@@ -206,8 +245,11 @@ export type Database = {
           status?: Database["public"]["Enums"]["payment_status"]
           student_seen?: boolean
           subscription_duration_months?: number | null
+          suspicious_reason?: string | null
           updated_at?: string
           user_id?: string
+          verified_by?: string | null
+          verified_reference?: string | null
         }
         Relationships: [
           {
@@ -294,6 +336,42 @@ export type Database = {
         }
         Relationships: []
       }
+      security_alerts: {
+        Row: {
+          acknowledged_at: string | null
+          created_at: string
+          id: string
+          kind: string
+          message: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          message: string
+          user_id: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "security_alerts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -321,6 +399,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      acknowledge_security_alert: { Args: { _id: string }; Returns: undefined }
       can_access_file: {
         Args: { _path: string; _user_id: string }
         Returns: boolean
@@ -339,6 +418,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      record_device_activity: {
+        Args: { _device_id: string; _label: string }
+        Returns: number
+      }
+      report_suspicious_payment: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
       review_payment: {
         Args: { _approve: boolean; _id: string }
         Returns: undefined
@@ -349,6 +436,10 @@ export type Database = {
       }
       submit_payment_proof: {
         Args: { _id: string; _path: string }
+        Returns: undefined
+      }
+      verify_wave_payment: {
+        Args: { _id: string; _reference: string }
         Returns: undefined
       }
     }

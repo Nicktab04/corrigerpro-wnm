@@ -1,5 +1,11 @@
 # Roadmap
 
+- [ ] Détecter les appareils simultanés et alerter sur les nouvelles connexions administrateur
+- [ ] Exiger une référence Wave unique vérifiée avant confirmation et permettre les signalements
+- [ ] Proposer la double authentification administrateur et protéger les mots de passe compromis
+- [ ] Renforcer l’anti-robot et préciser les limites de protection des inscriptions
+- [ ] Tester les règles serveur et les parcours connectés
+
 - [x] Renforcer le formulaire d’inscription : règles, confirmation, force et erreurs
 - [x] Ajouter la récupération par email et la page publique de nouveau mot de passe
 - [x] Vérifier 12 tests, inscription réelle jusqu’au catalogue, connexion acceptée/refusée, demande de récupération et lien absent ; affichage mobile/ordinateur vérifié

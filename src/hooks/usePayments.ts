@@ -19,6 +19,9 @@ export interface PaymentRequest {
   created_at: string;
   updated_at: string;
   subscription_duration_months: number | null;
+  verified_reference: string | null;
+  suspicious_reason: string | null;
+  verified_by: string | null;
 }
 
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {

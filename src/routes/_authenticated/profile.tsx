@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DeleteAccountDialog } from "@/components/DeleteAccountDialog";
+import { AccountConnections } from "@/components/AccountSecurity";
 import { useIsAdmin, useProfile, useSessionUser } from "@/hooks/useLicenceHub";
 import { levelLabel } from "@/lib/licencehub";
 
@@ -35,6 +36,7 @@ function ProfilePage() {
             </> : null}
           </dl>
         )}
+        <AccountConnections />
         <section className="mt-10 border-t border-border pt-6">
           <h2 className="text-lg font-semibold">Suppression du compte</h2>
           <p className="mt-2 mb-5 text-sm text-muted-foreground">La suppression est définitive et entraîne la perte de vos achats et de votre abonnement. Votre Gmail sera disponible pour une nouvelle inscription.</p>

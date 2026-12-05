@@ -25,3 +25,6 @@
 - Signup and recovery share password-validation and PasswordFields; keep password policy feedback consistent, and handle PASSWORD_RECOVERY in the root before post-login navigation so reset links stay on the public reset page.
 - Payment amounts and profile Gmail are set by database triggers, never trusted from the client; this blocks price and identity tampering.
 - Important actions are logged by database triggers into admin-only audit_logs (no client insert); admin visits log via log_admin_login, which flags non-admins as suspicious.
+- Device heartbeats are authenticated, recorded only for visible pages, and create deduplicated warnings rather than automatically revoking access; browser identifiers are heuristic signals, not proof of identity.
+- Wave approval requires an admin-verified unique transaction reference through verify_wave_payment; the database approval trigger prevents bypassing that check via review_payment.
+- Once an administrator has a verified MFA factor, has_role requires AAL2 for that administrator's own privileges; checks of other users' roles preserve role identity for account-deletion safety.

@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { NotificationInvitation } from "@/components/NotificationInvitation";
+import { SecurityAlerts } from "@/components/AccountSecurity";
+import { AdminMfaGate } from "@/components/AdminMfaGate";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
@@ -99,7 +101,7 @@ export function AppShell({
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-5 py-10">{children}</main>
+      <main className="mx-auto max-w-6xl px-5 py-10"><SecurityAlerts />{isAdmin ? <AdminMfaGate>{children}</AdminMfaGate> : children}</main>
       <NotificationInvitation />
     </div>
   );

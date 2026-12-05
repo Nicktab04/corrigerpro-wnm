@@ -12,6 +12,10 @@ const LABELS: Record<string, string> = {
   document_added: "Document ajouté",
   document_deleted: "Document supprimé",
   student_access_changed: "Accès étudiant modifié",
+  suspicious_admin_device: "Connexion administrateur inhabituelle",
+  suspicious_account_sharing: "Connexions simultanées suspectes",
+  suspicious_payment: "Paiement signalé",
+  payment_wave_verified: "Transaction Wave vérifiée",
 };
 
 export function AuditLog() {
@@ -28,7 +32,7 @@ export function AuditLog() {
   return <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
     {data.map((l) => {
       const d = (l.details ?? {}) as Record<string, unknown>;
-      const info = [d["title"], d["kind"], d["amount"] != null ? `${d["amount"]} FCFA` : null, d["plan"]].filter(Boolean).join(" · ");
+      const info = [d["title"], d["kind"], d["amount"] != null ? `${d["amount"]} FCFA` : null, d["plan"], d["reason"], d["reference"], d["device"], d["devices"] != null ? `${d["devices"]} appareils` : null].filter(Boolean).join(" · ");
       return <li key={l.id} className={`grid gap-1 p-3 text-sm sm:flex sm:justify-between ${l.action.startsWith("suspicious") ? "bg-destructive/5 text-destructive" : ""}`}>
         <span className="min-w-0"><span className="font-medium">{LABELS[l.action] ?? l.action}</span>{info ? <span className="text-muted-foreground"> — {info}</span> : null}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{new Date(l.created_at).toLocaleString("fr-FR")}</span>

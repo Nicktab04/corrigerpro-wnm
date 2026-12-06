@@ -44,6 +44,14 @@ export function AdminMfaGate({ children }: { children: ReactNode }) {
     setVerified(true); setQr(null); setCode("");
     await queryClient.invalidateQueries();
   }
+  async function cancelEnrollment() {
+    if (!factorId || !qr) return;
+    setBusy(true);
+    const { error: cancelError } = await supabase.auth.mfa.unenroll({ factorId });
+    setBusy(false);
+    if (cancelError) { setError("Impossible d’annuler. Actualisez la page pour réessayer."); return; }
+    setFactorId(null); setQr(null); setCode(""); setError("");
+  }
   if (loading) return <Loader2 className="size-5 animate-spin" />;
   const locked = Boolean(factorId) && !verified && !qr;
   if (error && !factorId && !qr) return <p role="alert" className="text-destructive">{error}</p>;
@@ -53,7 +61,7 @@ export function AdminMfaGate({ children }: { children: ReactNode }) {
       {verified ? <p className="mt-2 text-sm text-success">Double authentification active pour cette session.</p> : <>
         <p className="my-3 text-sm text-muted-foreground">{locked ? "Saisissez votre code de sécurité pour accéder à l’administration." : "Protégez votre compte avec un code supplémentaire généré par une application d’authentification."}</p>
         {!factorId && <Button variant="outline" disabled={busy} onClick={enroll}>Activer la double authentification</Button>}
-        {qr && <div className="space-y-3"><p className="text-sm">Scannez ce code avec Google Authenticator, Microsoft Authenticator ou une application équivalente, puis saisissez le code à six chiffres. Gardez l’accès à votre compte administrateur de secours.</p><img src={qr} alt="Code de configuration de la double authentification" className="size-48 max-w-full" /></div>}
+        {qr && <div className="space-y-3"><p className="text-sm">Scannez ce code avec Google Authenticator, Microsoft Authenticator ou une application équivalente, puis saisissez le code à six chiffres. Gardez l’accès à votre compte administrateur de secours.</p><img src={qr} alt="Code de configuration de la double authentification" className="size-48 max-w-full" /><Button variant="outline" disabled={busy} onClick={cancelEnrollment}>Annuler l’activation</Button></div>}
         {factorId && <form className="mt-4 max-w-sm space-y-3" onSubmit={(event) => { event.preventDefault(); void verify(); }}><Label htmlFor="admin-security-code">Code de sécurité</Label><Input id="admin-security-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} /><Button disabled={busy || code.length !== 6} type="submit">{busy ? "Vérification…" : qr ? "Terminer l’activation" : "Vérifier le code"}</Button></form>}
       </>}
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}

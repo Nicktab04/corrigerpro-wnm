@@ -1,10 +1,12 @@
 # Roadmap
 
-- [ ] Détecter les appareils simultanés et alerter sur les nouvelles connexions administrateur
-- [ ] Exiger une référence Wave unique vérifiée avant confirmation et permettre les signalements
-- [ ] Proposer la double authentification administrateur et protéger les mots de passe compromis
-- [ ] Renforcer l’anti-robot et préciser les limites de protection des inscriptions
-- [ ] Tester les règles serveur et les parcours connectés
+- [x] Détecter les appareils simultanés et alerter sur les nouvelles connexions administrateur, sans blocage automatique
+- [x] Exiger une référence Wave unique vérifiée avant confirmation et permettre les signalements ; empêcher les métadonnées de vérification falsifiées à l’inscription d’une demande
+- [x] Proposer la double authentification administrateur et activer la protection des mots de passe compromis ; activation personnelle du second code requise
+- [x] Conserver les limites du service sans limite d’inscription par réseau, conformément au choix confirmé
+- [ ] Ajouter un CAPTCHA réel : configuration du fournisseur non disponible avec les outils actuels ; anti-robot existant conservé
+- [x] Exécuter 19 tests de règles locales et 9 contrôles de sécurité déployés en lecture seule, y compris droits de lecture, refus d’écriture directe et unicité des références
+- [ ] Vérifier les paiements, les alertes et les codes depuis une session réelle : création du compte de test refusée
 
 - [x] Renforcer le formulaire d’inscription : règles, confirmation, force et erreurs
 - [x] Ajouter la récupération par email et la page publique de nouveau mot de passe

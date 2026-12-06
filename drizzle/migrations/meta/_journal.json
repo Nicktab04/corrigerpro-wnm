@@ -57,6 +57,20 @@
       "when": 1796432654336,
       "tag": "0007_abuse_detection_payment_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796516101414,
+      "tag": "0008_protect_payment_verification_metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796516192165,
+      "tag": "0009_restrict_security_record_write_grants",
+      "breakpoints": true
     }
   ]
 }

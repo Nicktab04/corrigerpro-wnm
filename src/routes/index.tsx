@@ -50,7 +50,7 @@ function Landing() {
 
       <section className="mx-auto max-w-6xl px-5 pt-10 pb-20">
         <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-muted-foreground">
-          <BadgeCheck className="size-3.5 text-primary" /> Accès immédiat après inscription
+          <BadgeCheck className="size-3.5 text-primary" /> Accès rapide après inscription
         </p>
         <h1 className="mt-6 max-w-3xl text-4xl leading-[1.05] font-extrabold sm:text-6xl">
           Tous les sujets d'examens et leurs corrections, au même endroit.

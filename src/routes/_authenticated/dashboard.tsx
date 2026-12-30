@@ -85,15 +85,19 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { doc?: string } =>
-    typeof search["doc"] === "string" ? { doc: search["doc"] } : {},
+  validateSearch: (search: Record<string, unknown>): { doc?: string; section?: "cours" } => ({
+    ...(typeof search["doc"] === "string" ? { doc: search["doc"] } : {}),
+    ...(search["section"] === "cours" ? { section: "cours" as const } : {}),
+  }),
   component: Dashboard,
 });
 
 function Dashboard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { doc: requestedDocId } = Route.useSearch();
+  const { doc: requestedDocId, section } = Route.useSearch();
+  // Annales : sujets et corrections. Cours : cours, TD et résumés.
+  const sectionKinds: DocKind[] = section === "cours" ? ["cours", "td", "resume"] : ["exam", "correction"];
   const { user } = useSessionUser();
   const { data: profile, isLoading: profileLoading } = useProfile(user?.id);
   const subscriptionNow = useSubscriptionClock(profile?.subscription_expires_at);
@@ -144,15 +148,19 @@ function Dashboard() {
     }
   }, [profile]);
 
+  // En changeant d'onglet, on remet le filtre "Type" à zéro.
+  useEffect(() => setKind("all"), [section]);
+
   const approved = isAdmin || profile?.status === "approved";
 
   const { data: documents, isLoading } = useQuery({
-    queryKey: ["documents", major, level, kind, search],
+    queryKey: ["documents", section ?? "annales", major, level, kind, search],
     enabled: Boolean(approved),
     queryFn: async () => {
       let query = supabase
         .from("documents")
         .select("*")
+        .in("kind", sectionKinds)
         .order("year", { ascending: false })
         .order("created_at", { ascending: false });
       if (major !== "all") query = query.eq("major", major);
@@ -292,7 +300,7 @@ function Dashboard() {
     <AppShell isAdmin={isAdmin} subtitle={profile ? `${profile.prenom} ${profile.nom}` : "Espace admin"}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold">Annales et corrections</h1>
+          <h1 className="text-3xl font-extrabold">{section === "cours" ? "Cours, TD et résumés" : "Annales et corrections"}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {profile
               ? `Votre filière : ${profile.major} — ${levelLabel(profile.level)}. Vous pouvez consulter toutes les filières.`
@@ -338,7 +346,7 @@ function Dashboard() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous les types</SelectItem>
-            {FILTER_KINDS.map((k) => (
+            {FILTER_KINDS.filter((k) => sectionKinds.includes(k)).map((k) => (
               <SelectItem key={k} value={k}>
                 {kindLabel(k)}
               </SelectItem>

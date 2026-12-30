@@ -1,6 +1,6 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, GraduationCap, ShoppingBag, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { BookOpen, GraduationCap, House, Library, ListChecks, LogOut, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,17 +9,14 @@ import { SecurityAlerts } from "@/components/AccountSecurity";
 import { AdminMfaGate } from "@/components/AdminMfaGate";
 import { supabase } from "@/integrations/supabase/client";
 
-/**
- * Nav item that reads as a real button: visible fill + border, a 44px tap
- * target on mobile, a text label from the small breakpoint up, and a clear
- * hover / press / active-route state.
- */
-const NAV_ITEM =
-  "h-11 w-11 shrink-0 rounded-xl border border-border bg-secondary text-secondary-foreground shadow-sm " +
-  "transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:text-primary " +
-  "active:translate-y-0 active:scale-95 " +
-  "data-[status=active]:border-primary data-[status=active]:bg-primary data-[status=active]:text-primary-foreground " +
-  "sm:h-10 sm:w-auto sm:gap-2 sm:px-3.5 [&_svg]:size-5";
+// Les 5 boutons de navigation, dans l'ordre. Chacun a sa couleur.
+const TABS = [
+  { id: "accueil", label: "Accueil", to: "/accueil", search: {}, Icon: House, color: "text-blue-600", pill: "bg-blue-100" },
+  { id: "annales", label: "Annales", to: "/dashboard", search: {}, Icon: BookOpen, color: "text-violet-600", pill: "bg-violet-100" },
+  { id: "cours", label: "Cours", to: "/dashboard", search: { section: "cours" }, Icon: Library, color: "text-emerald-600", pill: "bg-emerald-100" },
+  { id: "tests", label: "Tests", to: "/tests", search: {}, Icon: ListChecks, color: "text-orange-600", pill: "bg-orange-100" },
+  { id: "compte", label: "Compte", to: "/profile", search: {}, Icon: UserRound, color: "text-pink-600", pill: "bg-pink-100" },
+] as const;
 
 export function AppShell({
   children,
@@ -32,6 +29,13 @@ export function AppShell({
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  // Quel bouton est actif ? On regarde l'adresse de la page.
+  const location = useRouterState({ select: (state) => state.location });
+  const isActive = (tab: (typeof TABS)[number]) =>
+    location.pathname === tab.to &&
+    (tab.to !== "/dashboard" || (location.search as { section?: string }).section === (tab.id === "cours" ? "cours" : undefined));
+  const onAccount = location.pathname === "/profile";
 
   async function signOut() {
     await queryClient.cancelQueries();
@@ -55,53 +59,38 @@ export function AppShell({
               ) : null}
             </span>
           </Link>
-          <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <Button asChild variant="ghost" size="icon" className={NAV_ITEM}>
-              <Link to="/dashboard" aria-label="Annales" title="Annales">
-                <BookOpen />
-                <span className="hidden sm:inline">Annales</span>
-              </Link>
-            </Button>
-            {!isAdmin ? (
-              <Button asChild variant="ghost" size="icon" className={NAV_ITEM}>
-                <Link to="/purchases" aria-label="Mes achats" title="Mes achats">
-                  <ShoppingBag />
-                  <span className="hidden sm:inline">Mes achats</span>
+          <div className="flex items-center gap-2">
+            {/* Ordinateur : les mêmes 5 boutons en haut. */}
+            <nav className="hidden items-center gap-1 sm:flex">
+              {TABS.map((tab) => (
+                <Link key={tab.id} to={tab.to} search={tab.search} className={`flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium ${isActive(tab) ? `${tab.pill} ${tab.color}` : "text-muted-foreground"}`}>
+                  <tab.Icon className="size-5" />
+                  {tab.label}
                 </Link>
+              ))}
+            </nav>
+            {/* Déconnexion : visible sur la page Compte. */}
+            {onAccount ? (
+              <Button variant="outline" onClick={signOut} className="h-10 gap-2 rounded-xl hover:text-destructive">
+                <LogOut className="size-4" />
+                Déconnexion
               </Button>
             ) : null}
-            {isAdmin ? (
-              <Button asChild variant="ghost" size="icon" className={NAV_ITEM}>
-                <Link to="/admin" aria-label="Administration" title="Administration">
-                  <ShieldCheck />
-                  <span className="hidden sm:inline">Administration</span>
-                </Link>
-              </Button>
-            ) : null}
-            <Button asChild variant="ghost" size="icon" className={NAV_ITEM}>
-              <Link to="/profile" aria-label="Mon profil" title="Mon profil">
-                <UserRound />
-                <span className="hidden sm:inline">Mon profil</span>
-              </Link>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={signOut}
-              aria-label="Quitter"
-              title="Quitter"
-              className={
-                NAV_ITEM +
-                " hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-              }
-            >
-              <LogOut />
-              <span className="hidden sm:inline">Quitter</span>
-            </Button>
-          </nav>
+          </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-5 py-10"><SecurityAlerts />{isAdmin ? <AdminMfaGate>{children}</AdminMfaGate> : children}</main>
+      <main className="mx-auto max-w-6xl px-5 pt-6 pb-28 sm:py-10"><SecurityAlerts />{isAdmin ? <AdminMfaGate>{children}</AdminMfaGate> : children}</main>
+      {/* Téléphone : la barre de navigation en bas. */}
+      <nav aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-lg sm:hidden">
+        {TABS.map((tab) => (
+          <Link key={tab.id} to={tab.to} search={tab.search} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold active:scale-95 ${tab.color}`}>
+            <span className={`grid h-8 w-12 place-items-center rounded-full ${isActive(tab) ? tab.pill : ""}`}>
+              <tab.Icon className="size-5" />
+            </span>
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
       <NotificationInvitation />
     </div>
   );

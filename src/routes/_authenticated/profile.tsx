@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Loader2, ShieldCheck, ShoppingBag } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/AppShell";
 import { DeleteAccountDialog } from "@/components/DeleteAccountDialog";
 import { AccountConnections } from "@/components/AccountSecurity";
@@ -26,6 +27,15 @@ function ProfilePage() {
     <AppShell isAdmin={roles?.isAdmin ?? false} subtitle="Mon profil">
       <div className="mx-auto max-w-xl">
         <h1 className="text-3xl font-extrabold">Mon profil</h1>
+        {roles?.isAdmin ? (
+          <Button asChild className="mt-6 h-14 w-full gap-2 text-base">
+            <Link to="/admin"><ShieldCheck className="size-5" />Administration</Link>
+          </Button>
+        ) : (
+          <Button asChild variant="outline" className="mt-6 h-12 w-full gap-2">
+            <Link to="/purchases"><ShoppingBag className="size-5" />Mes achats</Link>
+          </Button>
+        )}
         {isLoading ? <Loader2 className="mt-8 size-5 animate-spin" /> : (
           <dl className="mt-8 grid gap-5 sm:grid-cols-2">
             <div><dt className="text-sm text-muted-foreground">Nom et prénom</dt><dd className="mt-1 font-semibold break-words">{profile ? `${profile.nom} ${profile.prenom}` : "Non renseignés"}</dd></div>

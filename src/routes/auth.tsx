@@ -1,19 +1,31 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { GraduationCap, Loader2, Mail, ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PasswordFields } from "@/components/PasswordFields";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useIsAdmin, useProfile, useSessionUser } from "@/hooks/useLicenceHub";
 import { studentDestination } from "@/lib/student-access";
+import { LEVELS, MAJORS, levelLabel } from "@/lib/licencehub";
 import { authErrorMessage, emailSchema, signupSchema } from "@/lib/password-validation";
 
 const searchSchema = z.object({ mode: z.enum(["signin", "signup"]).optional() });
+// Les coordonnées de l'étudiant, demandées à l'inscription.
+const studentSchema = z.object({
+  nom: z.string().trim().min(2, "Nom trop court").max(80),
+  prenom: z.string().trim().min(2, "Prénom trop court").max(80),
+  whatsapp: z.string().trim().min(6, "Numéro WhatsApp invalide").max(25).regex(/^[0-9+\s-]+$/, "Numéro WhatsApp invalide"),
+  major: z.enum(["SEG", "PC", "AGRO"], { message: "Choisissez votre filière" }),
+  level: z.number().int().min(1, "Choisissez votre niveau").max(3),
+});
+
 export const Route = createFileRoute("/auth")({
   ssr: false,
   validateSearch: searchSchema,
@@ -31,6 +43,7 @@ export const Route = createFileRoute("/auth")({
 function AuthPage() {
   const { mode } = Route.useSearch();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, loading } = useSessionUser();
   const rolesQuery = useIsAdmin(user?.id);
   const profileQuery = useProfile(user?.id);
@@ -38,6 +51,11 @@ function AuthPage() {
   const [recovery, setRecovery] = useState(false);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [nom, setNom] = useState("");
+  const [prenom, setPrenom] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [major, setMajor] = useState("");
+  const [level, setLevel] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -49,7 +67,8 @@ function AuthPage() {
   const validSignup = signupSchema.safeParse({ email, password, confirmation }).success;
 
   useEffect(() => {
-    if (loading || !user) return;
+    // "busy" : on attend la fin de l'inscription avant de changer de page.
+    if (busy || loading || !user) return;
     if (!rolesQuery.isSuccess && !rolesQuery.isError) return;
     if (rolesQuery.data?.isAdmin) {
       void navigate({ to: "/admin", replace: true });
@@ -57,7 +76,7 @@ function AuthPage() {
     }
     if (!profileQuery.isSuccess) return;
     void navigate({ to: studentDestination(profileQuery.data?.status), replace: true });
-  }, [loading, user, rolesQuery.isSuccess, rolesQuery.isError, rolesQuery.data, profileQuery.isSuccess, profileQuery.data, navigate]);
+  }, [busy, loading, user, rolesQuery.isSuccess, rolesQuery.isError, rolesQuery.data, profileQuery.isSuccess, profileQuery.data, navigate]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,10 +96,22 @@ function AuthPage() {
           setError("Vérification anti-robot échouée. Patientez quelques secondes puis réessayez.");
           return;
         }
+        // On vérifie les coordonnées AVANT de créer le compte.
+        const student = studentSchema.safeParse({ nom, prenom, whatsapp, major, level: Number(level) });
+        if (!student.success) {
+          setError(student.error.issues[0]?.message ?? "Formulaire incomplet");
+          return;
+        }
         const parsed = signupSchema.parse({ email, password, confirmation });
         const result = await supabase.auth.signUp({ email: parsed.email, password: parsed.password });
         if (result.error) setError(authErrorMessage(result.error, action));
-        else if (!result.data.session) setError("La connexion automatique a échoué. Réessayez de vous connecter.");
+        else if (!result.data.session || !result.data.user) setError("La connexion automatique a échoué. Réessayez de vous connecter.");
+        else {
+          // Le compte existe : on enregistre la fiche étudiant.
+          // En cas d'échec, la page "register" la redemandera.
+          await supabase.from("profiles").insert({ id: result.data.user.id, gmail: parsed.email, ...student.data });
+          await queryClient.invalidateQueries({ queryKey: ["profile"] });
+        }
       } else {
         const result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (result.error) setError(authErrorMessage(result.error, action));
@@ -134,6 +165,29 @@ function AuthPage() {
           <p className="text-sm text-muted-foreground">Si un compte correspond à cette adresse, vous recevrez un lien pour réinitialiser votre mot de passe. Vérifiez aussi les courriers indésirables.</p>
           <Button className="h-12 w-full" onClick={leaveRecovery}>Retour à la connexion</Button>
         </div> : <form className="mt-6 space-y-4" onSubmit={submit}>
+          {signup && <>
+            <div className="space-y-2"><Label htmlFor="nom">Nom</Label>
+              <Input id="nom" className="h-12 text-base" maxLength={80} required disabled={busy} value={nom}
+                onChange={(event) => { setNom(event.target.value); setError(""); }} /></div>
+            <div className="space-y-2"><Label htmlFor="prenom">Prénom</Label>
+              <Input id="prenom" className="h-12 text-base" maxLength={80} required disabled={busy} value={prenom}
+                onChange={(event) => { setPrenom(event.target.value); setError(""); }} /></div>
+            <div className="space-y-2"><Label htmlFor="whatsapp">Numéro WhatsApp</Label>
+              <Input id="whatsapp" type="tel" className="h-12 text-base" maxLength={25} required disabled={busy} value={whatsapp}
+                onChange={(event) => { setWhatsapp(event.target.value); setError(""); }} placeholder="+225 07 00 00 00 00" /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2"><Label>Filière</Label>
+                <Select value={major} onValueChange={(value) => { setMajor(value); setError(""); }} disabled={busy}>
+                  <SelectTrigger className="h-12"><SelectValue placeholder="Choisir" /></SelectTrigger>
+                  <SelectContent>{MAJORS.map((m) => <SelectItem key={m.key} value={m.key}>{m.key} — {m.full}</SelectItem>)}</SelectContent>
+                </Select></div>
+              <div className="space-y-2"><Label>Niveau</Label>
+                <Select value={level} onValueChange={(value) => { setLevel(value); setError(""); }} disabled={busy}>
+                  <SelectTrigger className="h-12"><SelectValue placeholder="Choisir" /></SelectTrigger>
+                  <SelectContent>{LEVELS.map((l) => <SelectItem key={l} value={String(l)}>{levelLabel(l)}</SelectItem>)}</SelectContent>
+                </Select></div>
+            </div>
+          </>}
           <div className="space-y-2"><Label htmlFor="email">Adresse Gmail</Label>
             <Input id="email" type="email" autoComplete="email" className="h-12 text-base" maxLength={255} required disabled={busy} value={email}
               onChange={(event) => { setEmail(event.target.value); setError(""); }} placeholder="prenom.nom@gmail.com" /></div>
@@ -147,7 +201,6 @@ function AuthPage() {
           <Button type="submit" className="h-12 w-full" disabled={busy || !validEmail || (signup ? !validSignup : !recovery && !password)}>
             {busy && <Loader2 className="mr-2 size-4 animate-spin" />}{recovery ? "Envoyer le lien de récupération" : signup ? "Créer mon compte" : "Se connecter"}
           </Button>
-          {signup && <p className="text-xs text-muted-foreground">Vous compléterez ensuite vos informations (nom, prénom, WhatsApp, filière).</p>}
           {!recovery && <><div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />ou<span className="h-px flex-1 bg-border" /></div>
             <Button type="button" variant="outline" className="h-12 w-full" disabled={busy} onClick={google}>Continuer avec Google</Button></>}
         </form>}

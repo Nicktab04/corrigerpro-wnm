@@ -11,11 +11,11 @@ import { supabase } from "@/integrations/supabase/client";
 
 // Les 5 boutons de navigation, dans l'ordre. Chacun a sa couleur.
 const TABS = [
-  { id: "accueil", label: "Accueil", to: "/accueil", search: {}, Icon: House, color: "text-blue-600", pill: "bg-blue-100" },
-  { id: "annales", label: "Annales", to: "/dashboard", search: {}, Icon: BookOpen, color: "text-violet-600", pill: "bg-violet-100" },
-  { id: "cours", label: "Cours", to: "/dashboard", search: { section: "cours" }, Icon: Library, color: "text-emerald-600", pill: "bg-emerald-100" },
-  { id: "tests", label: "Tests", to: "/tests", search: {}, Icon: ListChecks, color: "text-orange-600", pill: "bg-orange-100" },
-  { id: "compte", label: "Compte", to: "/profile", search: {}, Icon: UserRound, color: "text-pink-600", pill: "bg-pink-100" },
+  { id: "accueil", label: "Accueil", to: "/accueil", search: {}, Icon: House, color: "text-blue-600 dark:text-blue-400", actif: "bg-blue-600 text-white shadow-lg shadow-blue-600/40" },
+  { id: "annales", label: "Annales", to: "/dashboard", search: {}, Icon: BookOpen, color: "text-violet-600 dark:text-violet-400", actif: "bg-violet-600 text-white shadow-lg shadow-violet-600/40" },
+  { id: "cours", label: "Cours", to: "/dashboard", search: { section: "cours" }, Icon: Library, color: "text-emerald-600 dark:text-emerald-400", actif: "bg-emerald-600 text-white shadow-lg shadow-emerald-600/40" },
+  { id: "tests", label: "Tests", to: "/tests", search: {}, Icon: ListChecks, color: "text-orange-600 dark:text-orange-400", actif: "bg-orange-600 text-white shadow-lg shadow-orange-600/40" },
+  { id: "compte", label: "Compte", to: "/profile", search: {}, Icon: UserRound, color: "text-pink-600 dark:text-pink-400", actif: "bg-pink-600 text-white shadow-lg shadow-pink-600/40" },
 ] as const;
 
 export function AppShell({
@@ -63,7 +63,7 @@ export function AppShell({
             {/* Ordinateur : les mêmes 5 boutons en haut. */}
             <nav className="hidden items-center gap-1 sm:flex">
               {TABS.map((tab) => (
-                <Link key={tab.id} to={tab.to} search={tab.search} className={`flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium ${isActive(tab) ? `${tab.pill} ${tab.color}` : "text-muted-foreground"}`}>
+                <Link key={tab.id} to={tab.to} search={tab.search} className={`flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition-all duration-200 active:scale-95 ${isActive(tab) ? tab.actif : "text-muted-foreground hover:-translate-y-0.5 hover:bg-accent"}`}>
                   <tab.Icon className="size-5" />
                   {tab.label}
                 </Link>
@@ -83,8 +83,8 @@ export function AppShell({
       {/* Téléphone : la barre de navigation en bas. */}
       <nav aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-lg sm:hidden">
         {TABS.map((tab) => (
-          <Link key={tab.id} to={tab.to} search={tab.search} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold active:scale-95 ${tab.color}`}>
-            <span className={`grid h-8 w-12 place-items-center rounded-full ${isActive(tab) ? tab.pill : ""}`}>
+          <Link key={tab.id} to={tab.to} search={tab.search} className={`group flex min-h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${tab.color}`}>
+            <span className={`grid h-8 w-12 place-items-center rounded-full transition-all duration-200 group-active:scale-75 ${isActive(tab) ? `-translate-y-1.5 scale-110 ${tab.actif}` : ""}`}>
               <tab.Icon className="size-5" />
             </span>
             {tab.label}

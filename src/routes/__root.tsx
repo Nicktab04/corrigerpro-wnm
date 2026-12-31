@@ -118,8 +118,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Applique le fond sombre avant l'affichage, pour éviter un flash blanc. */}
+        <script dangerouslySetInnerHTML={{ __html: 'try{if(localStorage.getItem("theme")==="sombre")document.documentElement.classList.add("dark")}catch(e){}' }} />
         <HeadContent />
       </head>
       <body>

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Loader2, ShieldCheck, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ChoixTheme } from "@/components/ChoixTheme";
 import { AppShell } from "@/components/AppShell";
 import { DeleteAccountDialog } from "@/components/DeleteAccountDialog";
 import { AccountConnections } from "@/components/AccountSecurity";
@@ -46,6 +47,7 @@ function ProfilePage() {
             </> : null}
           </dl>
         )}
+        <ChoixTheme />
         <AccountConnections />
         <section className="mt-10 border-t border-border pt-6">
           <h2 className="text-lg font-semibold">Suppression du compte</h2>

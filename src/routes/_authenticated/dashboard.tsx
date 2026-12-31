@@ -1,11 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Download, Eye, FileText, Loader2, Lock, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Eye, FileText, Loader2, Lock, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/AppShell";
 import { DocumentViewerDialog } from "@/components/DocumentViewerDialog";
+import { ListeMatieres } from "@/components/ListeMatieres";
+import { BOUTON_CLAIR, BOUTON_PLEIN } from "@/lib/couleurs-filieres";
+import { simplifier } from "@/lib/matieres";
 import { LinkCourseDialog } from "@/components/LinkCourseDialog";
 import { UploadDocumentDialog } from "@/components/UploadDocumentDialog";
 import { UnlockButton, UnlockDialog } from "@/components/UnlockDialog";
@@ -85,7 +88,8 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { doc?: string; section?: "cours" } => ({
+  validateSearch: (search: Record<string, unknown>): { doc?: string; section?: "cours"; matiere?: string } => ({
+    ...(typeof search["matiere"] === "string" ? { matiere: search["matiere"] } : {}),
     ...(typeof search["doc"] === "string" ? { doc: search["doc"] } : {}),
     ...(search["section"] === "cours" ? { section: "cours" as const } : {}),
   }),
@@ -95,7 +99,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 function Dashboard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { doc: requestedDocId, section } = Route.useSearch();
+  const { doc: requestedDocId, section, matiere } = Route.useSearch();
   // Annales : sujets et corrections. Cours : cours, TD et résumés.
   const sectionKinds: DocKind[] = section === "cours" ? ["cours", "td", "resume"] : ["exam", "correction"];
   const { user } = useSessionUser();
@@ -149,12 +153,15 @@ function Dashboard() {
   }, [profile]);
 
   // En changeant d'onglet, on remet le filtre "Type" à zéro.
-  useEffect(() => setKind("all"), [section]);
+  useEffect(() => { setKind("all"); setSearch(""); }, [section, matiere]);
+
+  const ouvrirMatiere = (nom?: string) =>
+    void navigate({ to: "/dashboard", search: { ...(section ? { section } : {}), ...(nom ? { matiere: nom } : {}) } });
 
   const approved = isAdmin || profile?.status === "approved";
 
-  const { data: documents, isLoading } = useQuery({
-    queryKey: ["documents", section ?? "annales", major, level, kind, search],
+  const { data: allDocuments, isLoading } = useQuery({
+    queryKey: ["documents", section ?? "annales", major, level],
     enabled: Boolean(approved),
     queryFn: async () => {
       let query = supabase
@@ -165,8 +172,6 @@ function Dashboard() {
         .order("created_at", { ascending: false });
       if (major !== "all") query = query.eq("major", major);
       if (level !== "all") query = query.eq("level", Number(level));
-      if (kind !== "all") query = query.eq("kind", kind);
-      if (search.trim()) query = query.or(`title.ilike.%${search.trim()}%,subject.ilike.%${search.trim()}%`);
       const { data, error } = await query;
       if (error) throw error;
       const rows = (data ?? []) as DocumentRow[];
@@ -184,9 +189,16 @@ function Dashboard() {
     },
   });
 
+  // Les documents de la matière choisie, avec le type et la recherche.
+  const documents = (allDocuments ?? []).filter((d) =>
+    matiere !== undefined &&
+    simplifier(d.subject) === simplifier(matiere) &&
+    (kind === "all" || d.kind === kind) &&
+    simplifier(d.title).includes(simplifier(search)));
+
   const linkedIds = Array.from(
     new Set(
-      (documents ?? []).flatMap((d) => [d.td_id, d.resume_id].filter(Boolean) as string[]),
+      (allDocuments ?? []).flatMap((d) => [d.td_id, d.resume_id].filter(Boolean) as string[]),
     ),
   );
 
@@ -200,7 +212,7 @@ function Dashboard() {
     },
   });
 
-  const byId = new Map((linkedDocs ?? []).concat(documents ?? []).map((d) => [d.id, d]));
+  const byId = new Map((linkedDocs ?? []).concat(allDocuments ?? []).map((d) => [d.id, d]));
   const linkedTd = (doc: DocumentRow) => (doc.td_id ? byId.get(doc.td_id) : undefined);
   const linkedResume = (doc: DocumentRow) => (doc.resume_id ? byId.get(doc.resume_id) : undefined);
   const { data: unlocked } = useMyUnlocks(user?.id);
@@ -298,9 +310,14 @@ function Dashboard() {
 
   return (
     <AppShell isAdmin={isAdmin} subtitle={profile ? `${profile.prenom} ${profile.nom}` : "Espace admin"}>
+      {matiere !== undefined ? (
+        <Button variant="ghost" className="mb-3 -ml-3" onClick={() => ouvrirMatiere()}>
+          <ArrowLeft className="mr-2 size-4" />Toutes les matières
+        </Button>
+      ) : null}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold">{section === "cours" ? "Cours, TD et résumés" : "Annales et corrections"}</h1>
+          <h1 className="text-3xl font-extrabold">{matiere ?? (section === "cours" ? "Cours, TD et résumés" : "Annales et corrections")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {profile
               ? `Votre filière : ${profile.major} — ${levelLabel(profile.level)}. Vous pouvez consulter toutes les filières.`
@@ -340,7 +357,7 @@ function Dashboard() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={kind} onValueChange={(v) => setKind(v as DocKind | "all")}>
+        {matiere !== undefined ? <Select value={kind} onValueChange={(v) => setKind(v as DocKind | "all")}>
           <SelectTrigger>
             <SelectValue placeholder="Type" />
           </SelectTrigger>
@@ -352,9 +369,9 @@ function Dashboard() {
               </SelectItem>
             ))}
           </SelectContent>
-        </Select>
+        </Select> : null}
         <Input
-          placeholder="Matière ou titre…"
+          placeholder={matiere === undefined ? "Chercher une matière…" : "Chercher un titre…"}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -362,7 +379,9 @@ function Dashboard() {
 
       {isLoading ? (
         <Loader2 className="mt-10 size-5 animate-spin text-muted-foreground" />
-      ) : !documents || documents.length === 0 ? (
+      ) : matiere === undefined ? (
+        <ListeMatieres major={major} level={level} recherche={search} documents={allDocuments} onSelect={ouvrirMatiere} />
+      ) : documents.length === 0 ? (
         <div className="mt-10 rounded-3xl border border-dashed border-border p-12 text-center">
           <FileText className="mx-auto size-8 text-muted-foreground" />
           {level === "3" ? (
@@ -406,12 +425,12 @@ function Dashboard() {
                     </div>
                   ) : (
                   <div className="mt-4 flex flex-wrap gap-2 pt-1">
-                    <Button size="sm" variant="outline" onClick={() => view(doc)}>
+                    <Button size="sm" variant="outline" className={BOUTON_CLAIR[doc.major]} onClick={() => view(doc)}>
                       <Eye className="mr-1.5 size-4" />{" "}
                       {doc.kind === "cours" ? "Voir le Cours" : "Consulter"}
                     </Button>
                     {doc.kind === "cours" && linkedTd(doc) ? (
-                      <Button size="sm" variant="outline" onClick={() => view(linkedTd(doc)!)}>
+                      <Button size="sm" variant="outline" className={BOUTON_CLAIR[doc.major]} onClick={() => view(linkedTd(doc)!)}>
                         <Eye className="mr-1.5 size-4" /> Voir le TD
                       </Button>
                     ) : null}
@@ -423,12 +442,12 @@ function Dashboard() {
                           onClick={() => setUnlockDocument(linkedResume(doc)!)}
                         />
                       ) : (
-                        <Button size="sm" variant="outline" onClick={() => view(linkedResume(doc)!)}>
+                        <Button size="sm" variant="outline" className={BOUTON_CLAIR[doc.major]} onClick={() => view(linkedResume(doc)!)}>
                           <Eye className="mr-1.5 size-4" /> Voir le Résumé
                         </Button>
                       )
                     ) : null}
-                    <Button size="sm" onClick={() => download(doc)} disabled={downloadingId === doc.id}>
+                    <Button size="sm" className={BOUTON_PLEIN[doc.major]} onClick={() => download(doc)} disabled={downloadingId === doc.id}>
                       {downloadingId === doc.id ? (
                         <Loader2 className="mr-1.5 size-4 animate-spin" />
                       ) : (

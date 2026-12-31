@@ -34,6 +34,7 @@ import {
   type DocKind,
   type Major,
 } from "@/lib/licencehub";
+import { groupesMatieres } from "@/lib/matieres";
 
 const schema = z.object({
   title: z.string().trim().min(3, "Titre trop court").max(140),
@@ -209,9 +210,13 @@ export function UploadDocumentDialog({ userId }: { userId: string }) {
                 id="doc-subject"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="Microéconomie"
+                placeholder="Choisis d'abord filière et niveau"
                 maxLength={80}
+                list="liste-matieres"
               />
+              <datalist id="liste-matieres">
+                {groupesMatieres(major, level).flatMap((g) => g.matieres).map((m) => <option key={m} value={m} />)}
+              </datalist>
             </div>
             <div className="space-y-2">
               <Label htmlFor="doc-year">Année</Label>

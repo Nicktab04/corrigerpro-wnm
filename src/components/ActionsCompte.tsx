@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { KeyRound, Loader2, MessageCircle, Share2 } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Loader2, MessageCircle, Share2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { PasswordFields } from "@/components/PasswordFields";
@@ -19,6 +19,7 @@ export function ActionsCompte() {
   // Les comptes créés avec Google n'ont pas de mot de passe CorrigéPro.
   const aUnMotDePasse = Boolean(user?.app_metadata?.["providers"]?.includes("email"));
   const [ancien, setAncien] = useState("");
+  const [voirAncien, setVoirAncien] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,12 +40,12 @@ export function ActionsCompte() {
       setBusy(false);
       return;
     }
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await supabase.auth.updateUser({ password, current_password: ancien });
     setBusy(false);
     if (error) {
       toast.error(error.code === "same_password" || error.code === "weak_password"
         ? authErrorMessage(error, "reset")
-        : "Modification impossible. Déconnectez-vous, reconnectez-vous puis réessayez.");
+        : `Modification impossible (${error.code ?? error.message}).`);
       return;
     }
     toast.success("Mot de passe modifié");
@@ -86,7 +87,13 @@ export function ActionsCompte() {
           <form onSubmit={changer} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="ancien">Ancien mot de passe</Label>
-              <Input id="ancien" type="password" autoComplete="current-password" className="h-12 text-base" required disabled={busy} value={ancien} onChange={(event) => setAncien(event.target.value)} />
+              <div className="relative">
+                <Input id="ancien" type={voirAncien ? "text" : "password"} autoComplete="current-password" className="h-12 pr-12 text-base" required disabled={busy} value={ancien} onChange={(event) => setAncien(event.target.value)} />
+                <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1 h-10 w-10"
+                  aria-label={voirAncien ? "Masquer l'ancien mot de passe" : "Afficher l'ancien mot de passe"} onClick={() => setVoirAncien(!voirAncien)}>
+                  {voirAncien ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </Button>
+              </div>
             </div>
             <PasswordFields password={password} onPasswordChange={setPassword} confirmation={confirmation} onConfirmationChange={setConfirmation} showRules disabled={busy} />
             <Button type="submit" className="h-12 w-full" disabled={busy || !valide}>

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { Banknote, Check, CircleCheck, History, Loader2, ShieldOff, ShieldCheck, Tag, UserX, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Banknote, Check, ChevronDown, CircleCheck, History, Loader2, ShieldOff, ShieldCheck, Tag, UserX, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { BoutonRetour } from "@/components/BoutonRetour";
@@ -11,6 +11,7 @@ import { UploadDocumentDialog } from "@/components/UploadDocumentDialog";
 import { AuditLog, useLogAdminAccess } from "@/components/AuditLog";
 import { PricingSettings } from "@/components/PricingSettings";
 import { PaymentRequestsAdmin, usePaymentRequestsAdmin } from "@/components/PaymentRequestsAdmin";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -74,6 +75,29 @@ function AdminPage() {
       return new Set((data ?? []).filter((r) => r.role === "uploader").map((r) => r.user_id));
     },
   });
+
+  // Les administrateurs ne sont jamais concernés par les actions "pour tous".
+  const { data: admins } = useQuery({
+    queryKey: ["admin-admins"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("user_roles").select("user_id, role");
+      if (error) throw error;
+      return new Set((data ?? []).filter((r) => r.role === "admin").map((r) => r.user_id));
+    },
+  });
+
+  async function setStatusPourTous(liste: Profile[], status: AccessStatus) {
+    const ids = liste.filter((p) => p.id !== user?.id && !admins?.has(p.id)).map((p) => p.id);
+    if (!admins || ids.length === 0) return;
+    const { error } = await supabase.from("profiles").update({ status }).in("id", ids);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ["admin-profiles"] });
+    toast.success(status === "approved" ? `Accès accordé à ${ids.length} compte(s)` : `Accès révoqué pour ${ids.length} compte(s)`);
+  }
 
   async function setStatus(id: string, status: AccessStatus) {
     const { error } = await supabase.from("profiles").update({ status }).eq("id", id);
@@ -172,7 +196,15 @@ function AdminPage() {
             {approved.length === 0 ? (
               <EmptyRow text="Aucun étudiant pour le moment." />
             ) : (
-              approved.map((p) => (
+              <>
+              <ActionPourTous
+                bouton="Révoquer l'accès à tous"
+                question={`Révoquer l'accès à tous les étudiants (${approved.length}) ?`}
+                detail="Ils ne pourront plus voir les documents tant que vous n'aurez pas redonné l'accès. Les comptes et les achats sont conservés."
+                destructif
+                onConfirm={() => void setStatusPourTous(approved, "rejected")}
+              />
+              {approved.map((p) => (
                 <StudentRow key={p.id} profile={p}>
                   <label className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Switch
@@ -202,9 +234,9 @@ function AdminPage() {
                   <Button size="sm" variant="ghost" onClick={() => setStatus(p.id, "rejected")}>
                     Révoquer l'accès
                   </Button>
-                  <DeleteAccountDialog targetId={p.id} name={`${p.prenom} ${p.nom}`} />
                 </StudentRow>
-              ))
+              ))}
+              </>
             )}
           </TabsContent>
 
@@ -212,14 +244,21 @@ function AdminPage() {
             {rejected.length === 0 ? (
               <EmptyRow text="Aucun accès révoqué." />
             ) : (
-              rejected.map((p) => (
+              <>
+              <ActionPourTous
+                bouton="Redonner l'accès à tous"
+                question={`Redonner l'accès à tous (${rejected.length}) ?`}
+                detail="Tous les comptes de cette liste pourront de nouveau voir les documents."
+                onConfirm={() => void setStatusPourTous(rejected, "approved")}
+              />
+              {rejected.map((p) => (
                 <StudentRow key={p.id} profile={p}>
                   <Button size="sm" onClick={() => setStatus(p.id, "approved")}>
                     <Check className="mr-1.5 size-4" /> Accorder l'accès
                   </Button>
-                  <DeleteAccountDialog targetId={p.id} name={`${p.prenom} ${p.nom}`} />
                 </StudentRow>
-              ))
+              ))}
+              </>
             )}
           </TabsContent>
         </Tabs>
@@ -236,22 +275,57 @@ function EmptyRow({ text }: { text: string }) {
   );
 }
 
+// Une ligne par étudiant : le nom et "Supprimer". On touche le nom pour voir le reste.
 function StudentRow({ profile, children }: { profile: Profile; children: React.ReactNode }) {
+  const [ouvert, setOuvert] = useState(false);
   const style = majorStyle(profile.major);
+  const nom = `${profile.prenom} ${profile.nom}`;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4">
-      <div className="min-w-52">
-        <p className="font-semibold">
-          {profile.prenom} {profile.nom}
-        </p>
-        <p className="text-sm text-muted-foreground">{profile.gmail}</p>
-        <p className="text-sm text-muted-foreground">WhatsApp : {profile.whatsapp}</p>
+    <div className="rounded-2xl border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={() => setOuvert(!ouvert)} aria-expanded={ouvert}
+          className="flex min-h-11 min-w-40 flex-1 cursor-pointer items-center gap-2 text-left font-semibold">
+          <ChevronDown className={`size-5 shrink-0 text-primary transition-transform ${ouvert ? "rotate-180" : ""}`} />
+          {nom}
+        </button>
+        <DeleteAccountDialog targetId={profile.id} name={nom} />
       </div>
-      <div className="flex items-center gap-2">
-        <Badge className={`${style.bg} text-white`}>{profile.major}</Badge>
-        <Badge variant="secondary">{levelLabel(profile.level)}</Badge>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      {ouvert ? (
+        <div className="mt-3 space-y-3 border-t border-border pt-3">
+          <div>
+            <p className="break-all text-sm text-muted-foreground">{profile.gmail}</p>
+            <p className="text-sm text-muted-foreground">WhatsApp : {profile.whatsapp}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge className={`${style.bg} text-white`}>{profile.major}</Badge>
+            <Badge variant="secondary">{levelLabel(profile.level)}</Badge>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">{children}</div>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+// Bouton qui agit sur toute la liste, avec une confirmation avant.
+function ActionPourTous({ bouton, question, detail, destructif = false, onConfirm }: {
+  bouton: string; question: string; detail: string; destructif?: boolean; onConfirm: () => void;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant={destructif ? "destructive" : "default"} className="w-full sm:w-auto">{bouton}</Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{question}</AlertDialogTitle>
+          <AlertDialogDescription>{detail}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Annuler</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>Confirmer</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

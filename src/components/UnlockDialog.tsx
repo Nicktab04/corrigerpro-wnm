@@ -181,7 +181,7 @@ export function UnlockDialog({
   );
 }
 
-function ProofStep({ request, documentTitle, onReopen, paying }: { request: PaymentRequest; documentTitle?: string | undefined; onReopen: () => void; paying: boolean }) {
+export function ProofStep({ request, documentTitle, onReopen, paying }: { request: PaymentRequest; documentTitle?: string | undefined; onReopen: () => void; paying: boolean }) {
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);

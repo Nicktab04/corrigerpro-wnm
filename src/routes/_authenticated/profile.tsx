@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Loader2, ShieldCheck, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChoixTheme } from "@/components/ChoixTheme";
+import { ActionsCompte } from "@/components/ActionsCompte";
+import { CarteAbonnement } from "@/components/CarteAbonnement";
 import { AppShell } from "@/components/AppShell";
 import { DeleteAccountDialog } from "@/components/DeleteAccountDialog";
 import { AccountConnections } from "@/components/AccountSecurity";
@@ -37,6 +39,7 @@ function ProfilePage() {
             <Link to="/purchases"><ShoppingBag className="size-5" />Mes achats</Link>
           </Button>
         )}
+        {user && roles && !roles.isAdmin ? <CarteAbonnement userId={user.id} /> : null}
         {isLoading ? <Loader2 className="mt-8 size-5 animate-spin" /> : (
           <dl className="mt-8 grid gap-5 sm:grid-cols-2">
             <div><dt className="text-sm text-muted-foreground">Nom et prénom</dt><dd className="mt-1 font-semibold break-words">{profile ? `${profile.nom} ${profile.prenom}` : "Non renseignés"}</dd></div>
@@ -47,6 +50,7 @@ function ProfilePage() {
             </> : null}
           </dl>
         )}
+        <ActionsCompte />
         <ChoixTheme />
         <AccountConnections />
         <section className="mt-10 border-t border-border pt-6">

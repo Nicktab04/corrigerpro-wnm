@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Download, Eye, FileText, Loader2, Lock, Trash2 } from "lucide-react";
+import { ChevronRight, Download, Eye, FileText, Loader2, Lock, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/AppShell";
 import { DocumentViewerDialog } from "@/components/DocumentViewerDialog";
+import { BoutonRetour } from "@/components/BoutonRetour";
 import { ListeMatieres } from "@/components/ListeMatieres";
 import { BOUTON_CLAIR, BOUTON_PLEIN } from "@/lib/couleurs-filieres";
 import { simplifier } from "@/lib/matieres";
@@ -37,7 +38,6 @@ import {
   useSessionUser,
 } from "@/hooks/useLicenceHub";
 import {
-  FILTER_KINDS,
   LEVELS,
   MAJORS,
   isLocked,
@@ -88,7 +88,8 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { doc?: string; section?: "cours"; matiere?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { doc?: string; section?: "cours"; matiere?: string; type?: DocKind } => ({
+    ...(["exam", "correction", "cours", "td", "resume"].includes(search["type"] as string) ? { type: search["type"] as DocKind } : {}),
     ...(typeof search["matiere"] === "string" ? { matiere: search["matiere"] } : {}),
     ...(typeof search["doc"] === "string" ? { doc: search["doc"] } : {}),
     ...(search["section"] === "cours" ? { section: "cours" as const } : {}),
@@ -99,7 +100,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 function Dashboard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { doc: requestedDocId, section, matiere } = Route.useSearch();
+  const { doc: requestedDocId, section, matiere, type } = Route.useSearch();
   // Annales : sujets et corrections. Cours : cours, TD et résumés.
   const sectionKinds: DocKind[] = section === "cours" ? ["cours", "td", "resume"] : ["exam", "correction"];
   const { user } = useSessionUser();
@@ -113,7 +114,6 @@ function Dashboard() {
 
   const [major, setMajor] = useState<Major | "all">("all");
   const [level, setLevel] = useState<string>("all");
-  const [kind, setKind] = useState<DocKind | "all">("all");
   const [search, setSearch] = useState("");
   const [viewerDocument, setViewerDocument] = useState<DocumentRow | null>(null);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
@@ -152,11 +152,13 @@ function Dashboard() {
     }
   }, [profile]);
 
-  // En changeant d'onglet, on remet le filtre "Type" à zéro.
-  useEffect(() => { setKind("all"); setSearch(""); }, [section, matiere]);
+  // On vide la recherche quand on change d'écran.
+  useEffect(() => { setSearch(""); }, [section, matiere, type]);
 
-  const ouvrirMatiere = (nom?: string) =>
-    void navigate({ to: "/dashboard", search: { ...(section ? { section } : {}), ...(nom ? { matiere: nom } : {}) } });
+  const ouvrir = (nom?: string, genre?: DocKind) =>
+    void navigate({ to: "/dashboard", search: {
+      ...(section ? { section } : {}), ...(nom ? { matiere: nom } : {}), ...(genre ? { type: genre } : {}),
+    } });
 
   const approved = isAdmin || profile?.status === "approved";
 
@@ -174,27 +176,17 @@ function Dashboard() {
       if (level !== "all") query = query.eq("level", Number(level));
       const { data, error } = await query;
       if (error) throw error;
-      const rows = (data ?? []) as DocumentRow[];
-      // Les TD et Résumés rattachés à un cours ne s'affichent pas comme
-      // documents indépendants : ils restent accessibles via la carte du cours.
-      const { data: links, error: linksError } = await supabase
-        .from("documents")
-        .select("td_id, resume_id")
-        .or("td_id.not.is.null,resume_id.not.is.null");
-      if (linksError) throw linksError;
-      const linkedIds = new Set(
-        (links ?? []).flatMap((d) => [d.td_id, d.resume_id].filter(Boolean) as string[]),
-      );
-      return rows.filter((d) => !linkedIds.has(d.id));
+      return (data ?? []) as DocumentRow[];
     },
   });
 
-  // Les documents de la matière choisie, avec le type et la recherche.
-  const documents = (allDocuments ?? []).filter((d) =>
-    matiere !== undefined &&
-    simplifier(d.subject) === simplifier(matiere) &&
-    (kind === "all" || d.kind === kind) &&
-    simplifier(d.title).includes(simplifier(search)));
+  // Les documents de la matière choisie (y compris les TD et résumés rattachés à ses cours).
+  const deLaMatiere = (d: DocumentRow) => matiere !== undefined && simplifier(d.subject) === simplifier(matiere);
+  const rattaches = new Set((allDocuments ?? []).filter(deLaMatiere).flatMap((d) => [d.td_id, d.resume_id]));
+  const dansMatiere = (allDocuments ?? []).filter((d) => deLaMatiere(d) || rattaches.has(d.id));
+  const documents = dansMatiere.filter((d) => d.kind === type && simplifier(d.title).includes(simplifier(search)));
+  const couleurMatiere: Major = major !== "all" ? major : (dansMatiere[0]?.major ?? "SEG");
+  const nomsTypes: Record<DocKind, string> = { exam: "Sujets", correction: "Corrections", cours: "Cours", td: "TD", resume: "Résumés" };
 
   const linkedIds = Array.from(
     new Set(
@@ -311,26 +303,27 @@ function Dashboard() {
   return (
     <AppShell isAdmin={isAdmin} subtitle={profile ? `${profile.prenom} ${profile.nom}` : "Espace admin"}>
       {matiere !== undefined ? (
-        <Button variant="ghost" className="mb-3 -ml-3" onClick={() => ouvrirMatiere()}>
-          <ArrowLeft className="mr-2 size-4" />Toutes les matières
-        </Button>
+        <BoutonRetour
+          texte={type ? `Retour à ${matiere}` : "Toutes les matières"}
+          onClick={() => ouvrir(type ? matiere : undefined)}
+        />
       ) : null}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold">{matiere ?? (section === "cours" ? "Cours, TD et résumés" : "Annales et corrections")}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <h1 className="text-3xl font-extrabold">{matiere ? `${type ? `${nomsTypes[type]} · ` : ""}${matiere}` : section === "cours" ? "Cours, TD et résumés" : "Annales et corrections"}</h1>
+          {matiere === undefined ? <p className="mt-2 text-sm text-muted-foreground">
             {profile
               ? `Votre filière : ${profile.major} — ${levelLabel(profile.level)}. Vous pouvez consulter toutes les filières.`
               : "Toutes les filières et tous les niveaux."}
-          </p>
+          </p> : null}
         </div>
         {canUpload && user ? <UploadDocumentDialog userId={user.id} /> : null}
       </div>
 
       {user && !isAdmin ? <PaymentNotices userId={user.id} documents={byId} /> : null}
-      {user && !isAdmin ? <PhoneAppCard userId={user.id} /> : null}
+      {user && !isAdmin && matiere === undefined ? <PhoneAppCard userId={user.id} /> : null}
 
-      <div className="mt-8 grid gap-3 rounded-3xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
+      {matiere === undefined ? <div className="mt-8 grid gap-3 rounded-3xl border border-border bg-card p-4 sm:grid-cols-3">
         <Select value={major} onValueChange={(v) => setMajor(v as Major | "all")}>
           <SelectTrigger>
             <SelectValue placeholder="Filière" />
@@ -357,30 +350,27 @@ function Dashboard() {
             ))}
           </SelectContent>
         </Select>
-        {matiere !== undefined ? <Select value={kind} onValueChange={(v) => setKind(v as DocKind | "all")}>
-          <SelectTrigger>
-            <SelectValue placeholder="Type" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tous les types</SelectItem>
-            {FILTER_KINDS.filter((k) => sectionKinds.includes(k)).map((k) => (
-              <SelectItem key={k} value={k}>
-                {kindLabel(k)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select> : null}
-        <Input
-          placeholder={matiere === undefined ? "Chercher une matière…" : "Chercher un titre…"}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+        <Input placeholder="Chercher une matière…" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div> : type ? <Input className="mt-6 h-11 bg-card" placeholder="Chercher un titre…" value={search} onChange={(e) => setSearch(e.target.value)} /> : null}
 
       {isLoading ? (
         <Loader2 className="mt-10 size-5 animate-spin text-muted-foreground" />
       ) : matiere === undefined ? (
-        <ListeMatieres major={major} level={level} recherche={search} documents={allDocuments} onSelect={ouvrirMatiere} />
+        <ListeMatieres major={major} level={level} recherche={search} documents={allDocuments} onSelect={(nom) => ouvrir(nom)} />
+      ) : !type ? (
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+          {sectionKinds.map((genre) => (
+            <button key={genre} type="button" onClick={() => ouvrir(matiere, genre)}
+              className={`flex min-h-20 cursor-pointer items-center gap-4 rounded-2xl p-4 text-left transition active:scale-95 ${BOUTON_PLEIN[couleurMatiere]}`}>
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/20"><FileText className="size-5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-bold">{nomsTypes[genre]}</span>
+                <span className="block text-xs opacity-80">{dansMatiere.some((d) => d.kind === genre) ? "Disponible" : "Pas encore disponible"}</span>
+              </span>
+              <ChevronRight className="size-5 shrink-0" />
+            </button>
+          ))}
+        </div>
       ) : documents.length === 0 ? (
         <div className="mt-10 rounded-3xl border border-dashed border-border p-12 text-center">
           <FileText className="mx-auto size-8 text-muted-foreground" />
@@ -393,9 +383,9 @@ function Dashboard() {
             </>
           ) : (
             <>
-              <p className="mt-3 font-semibold">Aucun document pour ces filtres</p>
+              <p className="mt-3 font-semibold">Aucun document pour le moment</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Élargissez la recherche ou revenez après le prochain dépôt.
+                Revenez après le prochain dépôt.
               </p>
             </>
           )}

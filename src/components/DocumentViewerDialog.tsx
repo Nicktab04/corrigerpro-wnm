@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, FileWarning, Loader2, Minus, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, FileWarning, Loader2, Minus, Plus, RotateCcw } from "lucide-react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
@@ -114,7 +114,12 @@ export function DocumentViewerDialog({
         aria-describedby="document-viewer-description"
         className="inset-0 top-0 left-0 grid h-dvh w-screen max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden border-0 p-0 duration-150 sm:inset-x-3 sm:top-3 sm:left-3 sm:h-[calc(100dvh-1.5rem)] sm:w-[calc(100vw-1.5rem)] sm:translate-x-0 sm:translate-y-0 sm:rounded-lg sm:border [&>button]:hidden"
       >
-        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card px-3 py-2 sm:px-4">
+        <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card px-3 py-2 sm:px-4">
+          <DialogClose asChild>
+            <Button size="sm" variant="outline" aria-label="Retour">
+              <ArrowLeft />Retour
+            </Button>
+          </DialogClose>
           <div className="min-w-0">
             <DialogTitle className="truncate text-sm sm:text-base">{document.title}</DialogTitle>
             <DialogDescription id="document-viewer-description" className="truncate text-xs">
@@ -131,11 +136,6 @@ export function DocumentViewerDialog({
               {downloading ? <Loader2 className="animate-spin" /> : <Download />}
               <span className="hidden sm:inline">Télécharger</span>
             </Button>
-            <DialogClose asChild>
-              <Button size="icon" variant="ghost" aria-label="Fermer la visionneuse">
-                <X />
-              </Button>
-            </DialogClose>
           </div>
         </header>
 

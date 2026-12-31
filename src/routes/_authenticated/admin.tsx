@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { Check, Loader2, ShieldOff, ShieldCheck } from "lucide-react";
+import { Banknote, Check, CircleCheck, History, Loader2, ShieldOff, ShieldCheck, Tag, UserX, Users } from "lucide-react";
 import { toast } from "sonner";
 
+import { BoutonRetour } from "@/components/BoutonRetour";
 import { AppShell } from "@/components/AppShell";
 import { DeleteAccountDialog } from "@/components/DeleteAccountDialog";
 import { UploadDocumentDialog } from "@/components/UploadDocumentDialog";
@@ -120,6 +121,7 @@ function AdminPage() {
 
   return (
     <AppShell isAdmin subtitle="Administration">
+      <BoutonRetour texte="Retour à mon compte" onClick={() => void navigate({ to: "/profile" })} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-extrabold">Administration</h1>
@@ -130,23 +132,31 @@ function AdminPage() {
         {user ? <UploadDocumentDialog userId={user.id} /> : null}
       </div>
 
-      {isAdmin ? <PricingSettings /> : null}
-
-
       {isLoading ? (
         <Loader2 className="mt-10 size-5 animate-spin text-muted-foreground" />
       ) : (
         <Tabs defaultValue="approved" className="mt-8">
-          <TabsList className="h-auto flex-wrap">
-            <TabsTrigger value="approved">Étudiants ({approved.length})</TabsTrigger>
-            <TabsTrigger value="rejected">Accès révoqués ({rejected.length})</TabsTrigger>
-            <TabsTrigger value="payments">
-              Paiements à vérifier ({(payments ?? []).filter((p) => p.status === "pending").length})
-            </TabsTrigger>
-            <TabsTrigger value="payments-done">Paiements traités</TabsTrigger>
-            <TabsTrigger value="journal">Journal d'activité</TabsTrigger>
+          {/* Les rubriques en grandes cases : pour en ajouter une, ajoute une ligne. */}
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-3 bg-transparent p-0 sm:grid-cols-3">
+            {[
+              { value: "approved", nom: "Étudiants", Icone: Users, total: approved.length },
+              { value: "payments", nom: "À vérifier", Icone: Banknote, total: (payments ?? []).filter((p) => p.status === "pending").length },
+              { value: "payments-done", nom: "Paiements traités", Icone: CircleCheck },
+              { value: "rejected", nom: "Accès révoqués", Icone: UserX, total: rejected.length },
+              { value: "pricing", nom: "Tarifs", Icone: Tag },
+              { value: "journal", nom: "Journal", Icone: History },
+            ].map(({ value, nom, Icone, total }) => (
+              <TabsTrigger key={value} value={value}
+                className="min-h-24 flex-col gap-1.5 whitespace-normal rounded-2xl border border-border bg-card p-3 text-sm font-semibold text-foreground shadow-sm active:scale-95 data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Icone className="size-6" />
+                <span>{nom}{total !== undefined ? ` (${total})` : ""}</span>
+              </TabsTrigger>
+            ))}
           </TabsList>
 
+          <TabsContent value="pricing" className="mt-6">
+            <PricingSettings />
+          </TabsContent>
           <TabsContent value="payments" className="mt-6 space-y-3">
             <PaymentRequestsAdmin statusFilter="pending" />
           </TabsContent>

@@ -1,7 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Eye, Loader2, ShoppingBag } from "lucide-react";
 
+import { BoutonRetour } from "@/components/BoutonRetour";
 import { AppShell } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/_authenticated/purchases")({
 type Item = { doc: DocumentRow; status: "unlocked" | "awaiting_proof" | "pending" | "rejected"; date: string };
 
 function PurchasesPage() {
+  const navigate = useNavigate();
   const { user } = useSessionUser();
   const { data: roles } = useIsAdmin(user?.id);
   const { data: payments, isLoading: pLoading } = useMyPayments(user?.id);
@@ -56,6 +58,7 @@ function PurchasesPage() {
   return (
     <AppShell isAdmin={roles?.isAdmin ?? false} subtitle="Mes achats">
       <div className="mx-auto max-w-2xl">
+        <BoutonRetour texte="Retour à mon compte" onClick={() => void navigate({ to: "/profile" })} />
         <h1 className="text-3xl font-extrabold">Mes achats</h1>
         <p className="mt-2 text-sm text-muted-foreground">Les documents que vous avez débloqués ou dont le paiement est en cours.</p>
         {loading ? <Loader2 className="mt-8 size-5 animate-spin" /> : items.length === 0 ? (

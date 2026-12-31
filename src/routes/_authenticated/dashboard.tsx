@@ -308,17 +308,20 @@ function Dashboard() {
           onClick={() => ouvrir(type ? matiere : undefined)}
         />
       ) : null}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold">{matiere ? `${type ? `${nomsTypes[type]} · ` : ""}${matiere}` : section === "cours" ? "Cours, TD et résumés" : "Annales et corrections"}</h1>
-          {matiere === undefined ? <p className="mt-2 text-sm text-muted-foreground">
+      {matiere === undefined ? (
+        // En-tête coloré : violet pour les Annales, vert pour les Cours (comme les onglets).
+        <div className={`rounded-3xl bg-gradient-to-br p-5 text-white shadow-lg ${section === "cours" ? "from-emerald-700 to-emerald-500" : "from-violet-700 to-violet-500"}`}>
+          <h1 className="text-2xl font-extrabold sm:text-3xl">{section === "cours" ? "Cours, TD et résumés" : "Sujets et corrections"}</h1>
+          <p className="mt-2 text-sm text-white/90">
             {profile
               ? `Votre filière : ${profile.major} — ${levelLabel(profile.level)}. Vous pouvez consulter toutes les filières.`
               : "Toutes les filières et tous les niveaux."}
-          </p> : null}
+          </p>
         </div>
-        {canUpload && user ? <UploadDocumentDialog userId={user.id} /> : null}
-      </div>
+      ) : (
+        <h1 className="text-3xl font-extrabold">{type ? `${nomsTypes[type]} · ` : ""}{matiere}</h1>
+      )}
+      {canUpload && user ? <div className="mt-4"><UploadDocumentDialog userId={user.id} /></div> : null}
 
       {user && !isAdmin ? <PaymentNotices userId={user.id} documents={byId} /> : null}
       {user && !isAdmin && matiere === undefined ? <PhoneAppCard userId={user.id} /> : null}

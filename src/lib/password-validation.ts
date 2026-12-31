@@ -4,12 +4,11 @@ export const passwordRules = [
   { id: "length", label: "Au moins 8 caractères", test: (value: string) => value.length >= 8 },
   { id: "uppercase", label: "Au moins 1 majuscule", test: (value: string) => /\p{Lu}/u.test(value) },
   { id: "digit", label: "Au moins 1 chiffre", test: (value: string) => /[0-9]/.test(value) },
-  { id: "special", label: "Au moins 1 caractère spécial (ex. !, @, #)", test: (value: string) => /[^\p{L}\p{N}\s]/u.test(value) },
 ] as const;
 
 export function passwordStrength(value: string) {
   const score = passwordRules.filter((rule) => rule.test(value)).length;
-  return score === 4 ? "fort" : score >= 2 ? "moyen" : "faible";
+  return score === 3 ? "fort" : score >= 2 ? "moyen" : "faible";
 }
 
 export const strongPasswordSchema = z.string().max(128, "Le mot de passe doit contenir au maximum 128 caractères.")

@@ -15,9 +15,8 @@ describe("password requirements", () => {
   it("requires a digit", () => {
     expect(strongPasswordSchema.safeParse("Abcde!xy").success).toBe(false);
   });
-  it("requires a special character, not whitespace", () => {
-    expect(strongPasswordSchema.safeParse("Abc12 xy").success).toBe(false);
-    expect(strongPasswordSchema.safeParse("Abc12@xy").success).toBe(true);
+  it("does not require a special character", () => {
+    expect(strongPasswordSchema.safeParse("Abcdef12").success).toBe(true);
   });
   it("requires matching confirmation", () => {
     expect(signupSchema.safeParse({ email: "student@gmail.com", password: "Abc12!xy", confirmation: "Abc12!xz" }).success).toBe(false);

@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { supabase } from "@/integrations/supabase/client";
 import { formatFcfa } from "@/hooks/useLicenceHub";
 import { PAYMENT_STATUS_LABELS, type PaymentRequest } from "@/hooks/usePayments";
-import { notifyPaymentReviewed } from "@/lib/push.functions";
+import { notifyJournal, notifyPaymentReviewed } from "@/lib/push.functions";
 import { waveReferenceSchema } from "@/lib/abuse-security";
 
 export function usePaymentRequestsAdmin(enabled: boolean) {
@@ -85,6 +85,7 @@ export function PaymentRequestsAdmin({ statusFilter }: { statusFilter: "pending"
       return;
     }
     if (approve) notifyPaymentReviewed({ data: { paymentId: id } }).catch((e) => console.error(e));
+    notifyJournal().catch((e) => console.error(e));
     setVerificationId(null);
     await queryClient.invalidateQueries({ queryKey: ["admin-payments"] });
     await queryClient.invalidateQueries({ queryKey: ["admin-profiles"] });
@@ -97,6 +98,7 @@ export function PaymentRequestsAdmin({ statusFilter }: { statusFilter: "pending"
     const { error } = await supabase.rpc("report_suspicious_payment", { _id: reportId, _reason: reason });
     setBusyId(null);
     if (error) { toast.error(error.message); return; }
+    notifyJournal().catch((e) => console.error(e));
     setReportId(null);
     await queryClient.invalidateQueries({ queryKey: ["admin-payments"] });
     await queryClient.invalidateQueries({ queryKey: ["audit-logs"] });

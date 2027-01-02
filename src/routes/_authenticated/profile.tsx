@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ChoixTheme } from "@/components/ChoixTheme";
 import { ActionsCompte } from "@/components/ActionsCompte";
 import { CarteAbonnement } from "@/components/CarteAbonnement";
+import { PhoneAppCard } from "@/components/PhoneAppCard";
 import { AppShell } from "@/components/AppShell";
 import { DeleteAccountDialog } from "@/components/DeleteAccountDialog";
 import { AccountConnections } from "@/components/AccountSecurity";
@@ -50,6 +51,7 @@ function ProfilePage() {
             </> : null}
           </dl>
         )}
+        {user && roles ? <PhoneAppCard userId={user.id} admin={roles.isAdmin} /> : null}
         <ActionsCompte />
         <ChoixTheme />
         <AccountConnections />

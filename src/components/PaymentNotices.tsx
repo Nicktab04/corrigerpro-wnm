@@ -30,6 +30,8 @@ export function PaymentNotices({ userId, documents }: { userId: string; document
   const expiresAt = profile?.subscription_expires_at;
   const expired = subscriptionExpired(expiresAt, now);
   const showExpiration = expired && profile?.subscription_expiration_seen_at !== expiresAt;
+  // Rappel à l'écran pendant les 3 derniers jours de l'abonnement.
+  const bientotFini = Boolean(expiresAt && !expired && Date.parse(expiresAt) - now <= 3 * 24 * 60 * 60 * 1000);
   const toasted = useRef(new Set<string>());
 
   const unseen = (payments ?? []).filter(
@@ -89,7 +91,7 @@ export function PaymentNotices({ userId, documents }: { userId: string; document
           </Button>
         </div>
       ) : expiresAt && !expired ? (
-        <p className="text-sm text-muted-foreground">Abonnement actif jusqu’au {subscriptionDate(expiresAt)} (heure d’Abidjan).</p>
+        <p className={bientotFini ? "rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm font-semibold" : "text-sm text-muted-foreground"}>Abonnement actif jusqu’au {subscriptionDate(expiresAt)} (heure d’Abidjan).{bientotFini ? " Il se termine bientôt : pensez à le renouveler." : ""}</p>
       ) : null}
       {unseen.map((p) => {
         const ok = p.status === "approved";

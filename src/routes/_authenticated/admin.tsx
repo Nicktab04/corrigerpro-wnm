@@ -5,6 +5,7 @@ import { Banknote, Check, ChevronDown, CircleCheck, History, Loader2, ShieldOff,
 import { toast } from "sonner";
 
 import { BoutonRetour } from "@/components/BoutonRetour";
+import { notifyJournal } from "@/lib/push.functions";
 import { AppShell } from "@/components/AppShell";
 import { DeleteAccountDialog } from "@/components/DeleteAccountDialog";
 import { UploadDocumentDialog } from "@/components/UploadDocumentDialog";
@@ -38,11 +39,15 @@ export const Route = createFileRoute("/_authenticated/admin")({
       },
     ],
   }),
+  // ?onglet=payments : permet à une notification d'ouvrir directement la bonne rubrique.
+  validateSearch: (search: Record<string, unknown>): { onglet?: string } =>
+    typeof search["onglet"] === "string" ? { onglet: search["onglet"] } : {},
   component: AdminPage,
 });
 
 function AdminPage() {
   const navigate = useNavigate();
+  const { onglet } = Route.useSearch();
   const queryClient = useQueryClient();
   const { user } = useSessionUser();
   const { data: roles, isLoading: rolesLoading } = useIsAdmin(user?.id);
@@ -95,6 +100,7 @@ function AdminPage() {
       toast.error(error.message);
       return;
     }
+    notifyJournal().catch((e) => console.error(e));
     await queryClient.invalidateQueries({ queryKey: ["admin-profiles"] });
     toast.success(status === "approved" ? `Accès accordé à ${ids.length} compte(s)` : `Accès révoqué pour ${ids.length} compte(s)`);
   }
@@ -105,6 +111,7 @@ function AdminPage() {
       toast.error(error.message);
       return;
     }
+    notifyJournal().catch((e) => console.error(e));
     await queryClient.invalidateQueries({ queryKey: ["admin-profiles"] });
     toast.success(status === "approved" ? "Accès accordé" : "Accès révoqué");
   }
@@ -115,6 +122,7 @@ function AdminPage() {
       toast.error(error.message);
       return;
     }
+    notifyJournal().catch((e) => console.error(e));
     await queryClient.invalidateQueries({ queryKey: ["admin-profiles"] });
     toast.success(plan === "paid" ? "Statut payant activé" : "Statut gratuit");
   }
@@ -159,7 +167,7 @@ function AdminPage() {
       {isLoading ? (
         <Loader2 className="mt-10 size-5 animate-spin text-muted-foreground" />
       ) : (
-        <Tabs defaultValue="approved" className="mt-8">
+        <Tabs value={onglet ?? "approved"} onValueChange={(v) => void navigate({ to: "/admin", search: { onglet: v }, replace: true })} className="mt-8">
           {/* Les rubriques en grandes cases : pour en ajouter une, ajoute une ligne. */}
           <TabsList className="grid h-auto w-full grid-cols-2 gap-3 bg-transparent p-0 sm:grid-cols-3">
             {[

@@ -1,5 +1,6 @@
 import { initializeApp, getApps } from "firebase/app";
-import { getMessaging, getToken, isSupported } from "firebase/messaging";
+import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
+import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 
@@ -15,6 +16,8 @@ const firebaseConfig = {
 export type PushResult =
   | { status: "registered" }
   | { status: "not-configured" | "unsupported" | "open-in-new-tab" | "denied" | "ios-install" };
+
+let ecouteActive = false;
 
 export function isIos() {
   return /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -44,5 +47,17 @@ export async function enablePush(userId: string): Promise<PushResult> {
   if (!token) return { status: "denied" };
   const { error } = await supabase.from("push_tokens").upsert({ token, user_id: userId });
   if (error) throw new Error("Impossible d’enregistrer les notifications. Réessayez.");
+  // Application ouverte : on affiche le message à l'écran.
+  if (!ecouteActive) {
+    ecouteActive = true;
+    onMessage(getMessaging(app), (message) => {
+      const path = message.data?.["path"];
+      toast(message.notification?.title ?? "CorrigéPro", {
+        description: message.notification?.body,
+        duration: 10000,
+        ...(path ? { action: { label: "Voir", onClick: () => window.location.assign(path) } } : {}),
+      });
+    });
+  }
   return { status: "registered" };
 }

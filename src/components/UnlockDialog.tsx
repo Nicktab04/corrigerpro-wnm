@@ -21,6 +21,7 @@ import {
   type PaymentRequest,
 } from "@/hooks/usePayments";
 import type { DocumentRow } from "@/lib/licencehub";
+import { notifyNewPayment } from "@/lib/push.functions";
 import { clearWaveReturn, readWaveReturn, startWavePayment } from "@/lib/wave-payment";
 
 export function useDocumentPrice(doc: DocumentRow | null) {
@@ -204,6 +205,7 @@ export function ProofStep({ request, documentTitle, onReopen, paying }: { reques
       if (upErr) throw upErr;
       const { error } = await supabase.rpc("submit_payment_proof", { _id: request.id, _path: path });
       if (error) throw error;
+      notifyNewPayment({ data: { paymentId: request.id } }).catch((e) => console.error(e));
       await queryClient.invalidateQueries({ queryKey: ["my-payments"] });
       toast.success("Demande envoyée. L'administrateur va vérifier votre paiement.");
       setFile(null);

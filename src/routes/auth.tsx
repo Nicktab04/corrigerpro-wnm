@@ -14,6 +14,7 @@ import { lovable } from "@/integrations/lovable/index";
 import { useIsAdmin, useProfile, useSessionUser } from "@/hooks/useLicenceHub";
 import { studentDestination } from "@/lib/student-access";
 import { LEVELS, MAJORS, levelLabel } from "@/lib/licencehub";
+import { notifyNewStudent } from "@/lib/push.functions";
 import { authErrorMessage, emailSchema, signupSchema } from "@/lib/password-validation";
 
 const searchSchema = z.object({ mode: z.enum(["signin", "signup"]).optional() });
@@ -109,7 +110,8 @@ function AuthPage() {
         else {
           // Le compte existe : on enregistre la fiche étudiant.
           // En cas d'échec, la page "register" la redemandera.
-          await supabase.from("profiles").insert({ id: result.data.user.id, gmail: parsed.email, ...student.data });
+          const { error: ficheErreur } = await supabase.from("profiles").insert({ id: result.data.user.id, gmail: parsed.email, ...student.data });
+          if (!ficheErreur) notifyNewStudent().catch((e) => console.error(e));
           await queryClient.invalidateQueries({ queryKey: ["profile"] });
         }
       } else {

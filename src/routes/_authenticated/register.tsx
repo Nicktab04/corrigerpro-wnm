@@ -1,3 +1,4 @@
+import { notifyNewStudent } from "@/lib/push.functions";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -106,6 +107,7 @@ function RegisterPage() {
       return;
     }
     await queryClient.invalidateQueries({ queryKey: ["profile"] });
+    notifyNewStudent().catch((e) => console.error(e));
     toast.success("Bienvenue sur CorrigéPro");
     navigate({ to: "/dashboard", replace: true });
   }

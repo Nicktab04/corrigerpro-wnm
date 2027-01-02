@@ -9,6 +9,7 @@ import { DocumentViewerDialog } from "@/components/DocumentViewerDialog";
 import { BoutonRetour } from "@/components/BoutonRetour";
 import { ListeMatieres } from "@/components/ListeMatieres";
 import { BOUTON_CLAIR, BOUTON_PLEIN } from "@/lib/couleurs-filieres";
+import { notifyJournal } from "@/lib/push.functions";
 import { simplifier } from "@/lib/matieres";
 import { LinkCourseDialog } from "@/components/LinkCourseDialog";
 import { UploadDocumentDialog } from "@/components/UploadDocumentDialog";
@@ -296,6 +297,7 @@ function Dashboard() {
       return;
     }
     await supabase.storage.from("documents").remove([doc.storage_path]);
+    notifyJournal().catch((e) => console.error(e));
     await queryClient.invalidateQueries({ queryKey: ["documents"] });
     toast.success("Document supprimé");
   }

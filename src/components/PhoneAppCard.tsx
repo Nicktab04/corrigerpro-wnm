@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Bell, BellRing, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 
+import { FicheInstallation } from "@/components/FicheInstallation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { enablePush, isIos, isStandalone, type PushResult } from "@/lib/push";
@@ -9,7 +10,9 @@ import { pushInvitationKey, shouldInvitePush } from "@/lib/push-invitation";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
-export function PhoneAppCard({ userId, loginId, invitationOnly = false }: { userId: string; loginId?: string; invitationOnly?: boolean }) {
+export function PhoneAppCard({ userId, loginId, invitationOnly = false, admin = false }: { userId: string; loginId?: string; invitationOnly?: boolean; admin?: boolean }) {
+  const [ficheOuverte, setFicheOuverte] = useState(false);
+  const alertes = admin ? "Nouveaux paiements, inscriptions et activités : restez informé." : "Un paiement confirmé, un nouveau document, la fin proche de votre abonnement : restez informé.";
   const [installEvt, setInstallEvt] = useState<InstallEvent | null>(null);
   const [installed, setInstalled] = useState(true);
   const [ios, setIos] = useState(false);
@@ -55,18 +58,11 @@ export function PhoneAppCard({ userId, loginId, invitationOnly = false }: { user
   }, [notifOn, userId, invitationOnly]);
 
   async function install() {
-    if (installEvt) {
-      await installEvt.prompt();
-      const { outcome } = await installEvt.userChoice;
-      if (outcome === "accepted") setInstalled(true);
-      setInstallEvt(null);
-      return;
-    }
-    if (ios) {
-      toast.info("Sur iPhone : touchez le bouton Partager (carré avec flèche) puis « Sur l'écran d'accueil ».", { duration: 9000 });
-    } else {
-      toast.info("Ouvrez le menu ⋮ du navigateur puis « Ajouter à l'écran d'accueil ».", { duration: 9000 });
-    }
+    if (!installEvt) return;
+    await installEvt.prompt();
+    const { outcome } = await installEvt.userChoice;
+    if (outcome === "accepted") { setInstalled(true); setFicheOuverte(false); }
+    setInstallEvt(null);
   }
 
   async function notify() {
@@ -106,7 +102,7 @@ export function PhoneAppCard({ userId, loginId, invitationOnly = false }: { user
         <DialogHeader>
           <BellRing className="mb-2 size-8 text-primary" />
           <DialogTitle>Recevoir les notifications CorrigéPro ?</DialogTitle>
-          <DialogDescription>Un paiement confirmé, un nouveau document dans votre filière : restez informé.</DialogDescription>
+          <DialogDescription>{alertes}</DialogDescription>
         </DialogHeader>
         {feedback ? <p role="status" className="text-sm text-muted-foreground">{feedback}</p> : null}
         <DialogFooter className="gap-2">
@@ -125,12 +121,12 @@ export function PhoneAppCard({ userId, loginId, invitationOnly = false }: { user
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
       <div className="min-w-48">
         <p className="font-semibold">CorrigéPro sur votre téléphone</p>
-        <p className="text-sm text-muted-foreground">Ajoutez l'appli et recevez une alerte pour chaque paiement confirmé et nouveau document.</p>
+        <p className="text-sm text-muted-foreground">Installez l'appli. {alertes}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {!installed ? (
-          <Button size="sm" variant="outline" onClick={install}>
-            <Smartphone className="mr-1.5 size-4" /> Ajouter à l'écran d'accueil
+          <Button size="sm" variant="outline" onClick={() => setFicheOuverte(true)}>
+            <Smartphone className="mr-1.5 size-4" /> Installer CorrigéPro
           </Button>
         ) : null}
         {!notifOn ? (
@@ -140,6 +136,7 @@ export function PhoneAppCard({ userId, loginId, invitationOnly = false }: { user
           </Button>
         ) : null}
       </div>
+      <FicheInstallation open={ficheOuverte} onOpenChange={setFicheOuverte} ios={ios} onInstaller={installEvt ? install : undefined} />
     </div>
   );
 }

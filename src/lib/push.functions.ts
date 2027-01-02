@@ -3,43 +3,6 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/firebase_messaging";
-
-async function sendToUsers(userIds: string[], title: string, body: string, path: string) {
-  if (userIds.length === 0) return 0;
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const fcmKey = process.env["FIREBASE_MESSAGING_API_KEY"];
-  if (!lovableKey || !fcmKey) throw new Error("Notifications non configurées");
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: tokens } = await supabaseAdmin.from("push_tokens").select("token").in("user_id", userIds);
-  let sent = 0;
-  for (const { token } of tokens ?? []) {
-    const res = await fetch(`${GATEWAY_URL}/v1/projects/_/messages:send`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": fcmKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: {
-          token,
-          notification: { title, body },
-          data: { path },
-          webpush: { fcm_options: { link: path } },
-        },
-      }),
-    });
-    if (res.ok) sent++;
-    else {
-      const text = await res.text();
-      console.error(`FCM send failed [${res.status}]: ${text}`);
-      if (res.status === 404 || res.status === 400) await supabaseAdmin.from("push_tokens").delete().eq("token", token);
-    }
-  }
-  return sent;
-}
-
 export const notifyPaymentReviewed = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ paymentId: z.string().uuid() }).parse(i))
@@ -53,6 +16,7 @@ export const notifyPaymentReviewed = createServerFn({ method: "POST" })
       .single();
     if (!p || p.status !== "approved") return { sent: 0 };
     const what = p.kind === "subscription" ? "Votre abonnement est actif." : "Votre document est débloqué.";
+    const { sendToUsers } = await import("@/lib/push.server");
     return { sent: await sendToUsers([p.user_id], "Paiement confirmé ✅", what, "/dashboard") };
   });
 
@@ -73,7 +37,63 @@ export const notifyNewDocument = createServerFn({ method: "POST" })
       .eq("major", doc.major)
       .neq("id", context.userId);
     const ids = (students ?? []).map((s) => s.id);
+    const { sendToUsers } = await import("@/lib/push.server");
     return {
       sent: await sendToUsers(ids, `Nouveau document en ${doc.major} 📚`, doc.title, "/dashboard"),
     };
+  });
+
+// Un étudiant vient d'envoyer la capture de son paiement.
+export const notifyNewPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ paymentId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: p } = await supabaseAdmin.from("payment_requests")
+      .select("user_id, status, kind, amount").eq("id", data.paymentId).single();
+    if (!p || p.user_id !== context.userId || p.status !== "pending") return { sent: 0 };
+    const { data: s } = await supabaseAdmin.from("profiles").select("nom, prenom").eq("id", p.user_id).maybeSingle();
+    const quoi = p.kind === "subscription" ? "Abonnement" : "Document";
+    const { sendToAdmins } = await import("@/lib/push.server");
+    return { sent: await sendToAdmins("Nouveau paiement à confirmer 💰",
+      `${s ? `${s.prenom} ${s.nom}` : "Un étudiant"} · ${quoi} · ${p.amount} FCFA`, "/admin?onglet=payments") };
+  });
+
+// Un nouvel étudiant vient de s'inscrire.
+export const notifyNewStudent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: s } = await supabaseAdmin.from("profiles")
+      .select("nom, prenom, major, level, created_at").eq("id", context.userId).maybeSingle();
+    // Seulement pour une fiche créée à l'instant.
+    if (!s || Date.now() - Date.parse(s.created_at) > 10 * 60_000) return { sent: 0 };
+    const { sendToAdmins } = await import("@/lib/push.server");
+    return { sent: await sendToAdmins("Nouvel étudiant inscrit 🎓",
+      `${s.prenom} ${s.nom} · ${s.major} Licence ${s.level}`, "/admin?onglet=approved") };
+  });
+
+const LIBELLES: Record<string, string> = {
+  payment_approved: "Paiement confirmé",
+  payment_rejected: "Paiement refusé",
+  payment_wave_verified: "Transaction Wave vérifiée",
+  document_added: "Document ajouté",
+  document_deleted: "Document supprimé",
+  student_access_changed: "Accès étudiant modifié",
+  suspicious_payment: "Paiement signalé",
+};
+
+// Prévient les administrateurs de ce que l'utilisateur vient d'inscrire au Journal.
+export const notifyJournal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const depuis = new Date(Date.now() - 60_000).toISOString();
+    const { data: lignes } = await supabaseAdmin.from("audit_logs").select("action")
+      .eq("actor_id", context.userId).gte("created_at", depuis).order("created_at", { ascending: false }).limit(100);
+    const actions = (lignes ?? []).map((l) => l.action).filter((a) => a in LIBELLES);
+    if (actions.length === 0) return { sent: 0 };
+    const resume = [...new Set(actions.map((a) => LIBELLES[a]))].join(", ");
+    const { sendToAdmins } = await import("@/lib/push.server");
+    return { sent: await sendToAdmins("Journal d'activité 📝", resume, "/admin?onglet=journal") };
   });

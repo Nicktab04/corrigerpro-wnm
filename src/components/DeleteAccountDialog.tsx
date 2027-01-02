@@ -6,6 +6,7 @@ import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { notifyJournal } from "@/lib/push.functions";
 import { deleteAccount } from "@/lib/account-deletion.functions";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -27,6 +28,7 @@ export function DeleteAccountDialog({ targetId, name }: { targetId?: string; nam
         await supabase.auth.signOut({ scope: "local" });
         await navigate({ to: "/auth", replace: true });
       } else {
+        notifyJournal().catch((e) => console.error(e));
         await Promise.all(["admin-profiles", "admin-uploaders", "admin-payments", "documents"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
       }
       setOpen(false);

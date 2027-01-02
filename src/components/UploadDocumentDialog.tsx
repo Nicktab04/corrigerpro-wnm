@@ -1,4 +1,4 @@
-import { notifyNewDocument } from "@/lib/push.functions";
+import { notifyJournal, notifyNewDocument } from "@/lib/push.functions";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Loader2, Upload } from "lucide-react";
@@ -162,6 +162,7 @@ export function UploadDocumentDialog({ userId }: { userId: string }) {
       });
 
       notifyNewDocument({ data: { documentId: mainId } }).catch((e) => console.error(e));
+      notifyJournal().catch((e) => console.error(e));
       await queryClient.invalidateQueries({ queryKey: ["documents"] });
       await queryClient.invalidateQueries({ queryKey: ["linked-documents"] });
       await queryClient.invalidateQueries({ queryKey: ["linkable-documents"] });
